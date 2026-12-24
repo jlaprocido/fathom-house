@@ -29,6 +29,7 @@ function tone(f, d = .12, type = 'sine', v = .12, to = f, at = 0) {
 const sfx = {
   tap: () => tone(520, .05, 'triangle', .1, 380), deal: () => tone(240, .07, 'triangle', .1, 480),
   tick: i => tone(330 * 2 ** (Math.min(i, 24) / 12), .12, 'triangle', .16), charm: i => { tone(495 * 2 ** (Math.min(i, 24) / 12), .18, 'sine', .16); },
+  door: () => { tone(90, .3, 'sawtooth', .1, 45); tone(60, .5, 'sine', .25, 30, .3); }, burn: () => tone(700, .5, 'sawtooth', .05, 90),
   slam: big => { tone(150, .35, 'sawtooth', .16, 36); tone(70, .5, 'sine', big ? .5 : .3, 28); }, ward: () => tone(300, .25, 'sine', .14, 620), hurt: () => { tone(190, .3, 'square', .1, 50); },
   win: () => [392, 494, 587, 784].forEach((f, i) => tone(f, .3, 'triangle', .13, f, i * .09)), lose: () => [294, 247, 196, 98].forEach((f, i) => tone(f, .6, 'sine', .18, f * .97, i * .25)), coin: () => { tone(880, .08, 'square', .05); tone(1320, .16, 'square', .05, 1320, .07); },
 };
@@ -67,7 +68,7 @@ function topbar() {
   }).join('');
   const row = G.pos ? G.pos.r + 1 : 0;
   return `<header class="top"><div class="place">${ACTS[G.act].n}<small>Deck ${G.act + 1} of 3, room ${row} of 8${G.depth ? `, depth ${G.depth}` : ''}</small></div>
-    <div class="num"><small>HP</small><span id="hp">${G.hp}</span>/${G.maxHp}</div><div class="num"><small>Gold</small>${G.gold}</div>
+    <div class="num"><small>HP</small><span id="hp">${G.hp}</span>/${G.maxHp}</div><div class="num"><small>Gold</small><span id="gold">${G.gold}</span></div>
     <div class="charms">${slots}</div><button class="btn" data-a="deck">Deck ${G.deck.length}</button><button class="btn" data-a="hands">Hands</button><button class="btn" data-a="menu">Menu</button></header>`;
 }
 const page = (title, body, story = '') => `${topbar()}<main class="page"><h2>${title}</h2>${story ? `<p class="story">${story}</p>` : ''}${body}</main>`;
@@ -80,11 +81,11 @@ const SCREENS = {
       const open = meta.unlocked.includes(k);
       return `<button class="runner ${menu.runner === k ? 'on' : ''}" aria-pressed="${menu.runner === k}" data-a="runner" data-v="${k}" ${open ? '' : 'disabled'}><strong>${r.n}</strong> ${r.hp} HP<span>${open ? r.d : 'Locked. ' + r.unlock + '.'}</span></button>`;
     }).join('');
-    return `<main class="page title"><div><h1>Fathom House</h1><p class="story" style="margin-top:24px">The liner sank mid-hand. The House never closed. Play poker for your life, three decks down.</p>
-      <p class="dim" style="margin-top:18px">${meta.runs ? `${meta.runs} runs, ${meta.wins} won, best hand ${meta.best} damage` : ''}</p></div>
+    return `<main class="page title"><div><h1 aria-label="Fathom House">${['Fathom', 'House'].map((w, i) => `<span aria-hidden="true">${[...w].map((c, j) => `<i style="--i:${i * 6 + j}">${c}</i>`).join('')}</span>`).join(' ')}</h1><p class="story" style="margin-top:24px">The liner sank mid-hand. The House never closed. Play poker for your life, three decks down.</p>
+      <p class="dim" style="margin-top:18px">${meta.runs ? `${meta.runs} run${meta.runs === 1 ? '' : 's'}, ${meta.wins} won, best hand ${meta.best} damage` : ''}</p></div>
       <div class="right">${run?.v === 1 ? '<button class="btn go" data-a="resume">Continue your run</button>' : ''}${cards}
       ${meta.maxDepth ? `<div class="depth"><button class="btn" data-a="depth" data-v="-1" aria-label="Shallower">−</button><div><strong>Depth ${menu.depth}</strong><br><small class="dim">Foes have ${menu.depth * 12}% more HP and hit ${menu.depth * 7}% harder</small></div><button class="btn" data-a="depth" data-v="1" aria-label="Deeper">+</button></div>` : ''}
-      <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><button class="btn" data-a="help">How to play</button></div></main>`;
+      <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><div class="row small"><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button>${calm.matches ? '' : '<button class="btn" data-a="intro">Watch intro</button>'}<button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button></div></div></main>`;
   },
   boon: () => page('Something in your coat pocket', `<div class="row">${G.boons.map(k => offerCharm(k, 'boon', k)).join('')}</div>`, 'You wake at the top of the grand stair with seawater in your lungs and one of these in your hand. Which was it?'),
   map() {
@@ -94,7 +95,7 @@ const SCREENS = {
       if (!n) return;
       const [x, y] = at(r, c), can = open.some(o => o.r === r && o.c === c), done = G.path[r] === c;
       n.next.forEach(t => { const [X, Y] = at(r + 1, t); lines += `<line class="${done && G.path[r + 1] === t ? 'done' : ''}" x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`; });
-      nodes += `<button class="node ${n.t} ${can ? 'open' : ''} ${done ? 'done' : ''}" style="left:${x}%;top:${y}%" data-a="go" data-v="${r},${c}" title="${NODE[n.t][1]}" aria-label="Room ${r + 1}: ${NODE[n.t][1]}" ${can ? '' : 'disabled'}>${NODE[n.t][0]}</button>`;
+      nodes += `<button class="node ${n.t} ${can ? 'open' : ''} ${done ? 'done' : ''}" style="--i:${r};left:${x}%;top:${y}%" data-a="go" data-v="${r},${c}" title="${NODE[n.t][1]}" aria-label="Room ${r + 1}: ${NODE[n.t][1]}" ${can ? '' : 'disabled'}>${NODE[n.t][0]}</button>`;
     }));
     return page(ACTS[G.act].n, `<div class="mapwrap"><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>
       <div class="legend">${Object.values(NODE).map(([g, t]) => `<span><i>${g}</i>${t}</span>`).join('')}</div>`, G.pos ? '' : ACTS[G.act].intro);
@@ -139,7 +140,7 @@ const SCREENS = {
     'The bed is made. The porthole shows stars, which it should not. For once, nothing asks you to bet.'),
   event() {
     const V = EVENTS[G.event.i];
-    return page(V.n, G.event.result ? `<p class="story"><strong>${G.event.result}</strong></p><div><button class="btn go" data-a="leave">Move on</button></div>`
+    return page(V.n, G.event.result ? `<p class="story result"><strong>${G.event.result}</strong></p><div><button class="btn go" data-a="leave">Move on</button></div>`
       : `<div class="opts">${V.o.map((o, i) => `<button class="btn" data-a="choose" data-v="${i}" ${o.c && !o.c(G) ? 'disabled' : ''}>${o.t}<small>${o.d}</small></button>`).join('')}</div>`, V.t);
   },
   pick() {
@@ -159,12 +160,29 @@ function render() {
   const f = document.activeElement?.dataset, key = f?.a && `[data-a="${f.a}"][data-v="${f.v}"]`;
   const screen = G ? G.screen : 'title';
   if (screen !== 'fight') { shownHand.clear(); sel.clear(); }
-  if (app.dataset.screen !== screen) scrollTo(0, 0);
+  const fresh = app.dataset.screen !== screen;
+  if (fresh) scrollTo(0, 0);
+  app.classList.toggle('enter', fresh);
   app.dataset.screen = screen;
   app.innerHTML = SCREENS[screen]();
   if (screen === 'fight') sync();
+  app.querySelectorAll('.offer, .opts .btn, .runner, .foe, .stats dd, .grid .card').forEach((el, i) => el.style.setProperty('--i', i));
+  document.body.classList.toggle('low', screen === 'fight' && G.hp <= G.maxHp / 4);
+  changes(screen);
   if (calm.matches) paint(0);
   if (key) app.querySelector(key)?.focus({ preventScroll: true });
+}
+// Gold and HP changes made by rewards, shops and events. Fights animate their own.
+let shown = null, point = { x: innerWidth / 2, y: innerHeight / 2 };
+function changes(screen) {
+  const was = shown; shown = G && { G, gold: G.gold, hp: G.hp, screen };
+  if (!was || was.G !== G || calm.matches) return;
+  if (G.gold > was.gold) { coins(was.screen === 'fight' ? mid($('main h2') || app) : point, $('#gold'), G.gold - was.gold); countUp($('#gold'), was.gold, G.gold); }
+  if (screen !== 'fight' && was.screen !== 'fight' && G.hp !== was.hp) {
+    const up = G.hp > was.hp; float($('#hp'), (up ? '+' : '−') + Math.abs(G.hp - was.hp) + ' HP', up ? 'heal' : 'bad');
+    if (up) burst($('#hp'), 'heart', 10, 60); else { flash('red'); kick(app, 'quake'); }
+  }
+  if (screen === 'over' && G.won && was.screen !== 'over') fanfare();
 }
 // Selection changes only touch classes and numbers, so nothing re-animates.
 function sync() {
@@ -204,12 +222,13 @@ async function playHand() {
   const S = r.score, els = ids.map(cardEl);
   els.forEach(e => { e.classList.remove('sel', 'deal'); e.classList.add('up'); });
   $('#type').textContent = HANDS[S.type].n;
+  if (['straight', 'full', 'flush', 'quads', 'sflush', 'five'].includes(S.type)) banner(HANDS[S.type].n);
   let prev = { black: 0, red: 0, mult: 0 }, i = 0;
   for (const st of S.steps) {
     tally(st, '', '');
     const gain = nice(st.black + st.red - prev.black - prev.red), more = nice(st.mult - prev.mult), said = [gain && `+${gain}`, more && `${more > 0 ? '+' : ''}${more} Mult`].filter(Boolean).join(', ');
     if (st.id) { const el = cardEl(st.id); els.forEach(e => e.classList.remove('hit')); el.classList.add('hit'); float(el, st.muted ? 'Muted' : said); sfx.tick(i++); }
-    else if (st.charm) { const el = app.querySelector(`[data-charm="${st.charm}"]`); kick(el, 'pop'); float(el, said || 'Mult'); sfx.charm(i++); }
+    else if (st.charm) { const el = app.querySelector(`[data-charm="${st.charm}"]`); kick(el, 'pop'); float(el, said || 'Mult'); burst(el, 'spark', 8, 50); sfx.charm(i++); }
     else if (st.rule) { toast('Halved by the house rules'); sfx.hurt(); }
     prev = st;
     await wait(st.id ? 190 : 280);
@@ -217,14 +236,18 @@ async function playHand() {
   els.forEach(e => e.classList.remove('hit'));
   tally(prev, S.atk, S.def);
   await wait(180);
-  if (S.def) { float($('#ward'), `+${S.def} Ward`, 'ward'); $('#ward').textContent = +$('#ward').textContent + S.def; sfx.ward(); }
-  if (S.heal) { $('#hp').textContent = G.hp; $('#hptext').textContent = `${G.hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(G.hp, G.maxHp) + '%'; }
+  const struck = foeEl(r.hits[0]?.i ?? G.fight.target);
+  S.played.forEach((c, n) => { if (S.scoring.includes(c)) launch(els[n], E.isBlack(c) ? struck : $('.me'), n * 45); });
+  if (!calm.matches) await wait(380);
+  if (S.burn) burst(struck, 'ember', 12, 80);
+  if (S.def) { float($('.me'), `+${S.def} Ward`, 'ward'); $('#ward').textContent = +$('#ward').textContent + S.def; kick($('.me'), 'guard'); sfx.ward(); }
+  if (S.heal) { burst($('.me'), 'heart', S.heal * 3, 60); $('#hp').textContent = G.hp; $('#hptext').textContent = `${G.hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(G.hp, G.maxHp) + '%'; }
   if (S.gold) { toast(`+${S.gold} gold`); sfx.coin(); }
   for (const h of r.hits) {
     const el = foeEl(h.i), e = G.fight.enemies[h.i], hp = hpWas[h.i] - h.dmg;
-    float(el, h.dmg || 'Blocked', 'big'); kick(el, 'hurt'); if (h.dmg > e.maxHp * .3) kick(app, 'quake'); sfx.slam(h.dead);
+    float(el, h.dmg || 'Blocked', 'big'); kick(el, 'hurt'); if (h.dmg) slash(el, 1 + Math.min(3, Math.floor(h.dmg / e.maxHp * 5))); if (h.dmg > e.maxHp * .3) kick(app, 'quake'); sfx.slam(h.dead);
     el.querySelectorAll('.bar i').forEach(b => { b.style.width = pct(hp, e.maxHp) + '%'; }); el.querySelector('.bar span').textContent = `${hp} / ${e.maxHp}`;
-    if (h.dead) el.classList.add('dead');
+    if (h.dead) { el.classList.add('dead'); burst(el, 'bubble', 26, 150); }
     await wait(260);
   }
   if (r.shattered.length) toast('Glass card shattered');
@@ -249,20 +272,20 @@ async function endTurn() {
     if (L.burn) {
       foeHp[L.i] -= L.burn; const max = G.fight.enemies[L.i].maxHp;
       float(el, `Burn ${L.burn}`); kick(el, 'hurt'); el.querySelectorAll('.bar i').forEach(b => { b.style.width = pct(foeHp[L.i], max) + '%'; }); el.querySelector('.bar span').textContent = `${foeHp[L.i]} / ${max}`; tone(140, .2, 'sawtooth', .07, 60);
-      if (L.dead) el.classList.add('dead');
+      burst(el, 'ember', 14, 90); if (L.dead) { el.classList.add('dead'); burst(el, 'bubble', 26, 150); }
       await wait(380); continue;
     }
     float(el, L.name); kick(el, 'lunge'); await wait(240);
     for (const h of L.hits) {
       hp = Math.max(0, hp - h.dmg); ward -= h.blocked;
       $('#ward').textContent = ward; $('#hp').textContent = hp; $('#hptext').textContent = `${hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(hp, G.maxHp) + '%';
-      if (h.dmg) { float($('.me'), `−${h.dmg}`, 'bad'); kick(app, 'quake'); sfx.hurt(); } else { float($('.me'), 'Blocked', 'ward'); sfx.ward(); }
+      if (h.dmg) { float($('.me'), `−${h.dmg}`, 'bad'); slash($('.me'), 2, 'red'); flash('red'); kick(app, 'quake'); sfx.hurt(); } else { float($('.me'), 'Blocked', 'ward'); kick($('.me'), 'guard'); sfx.ward(); }
       await wait(230);
     }
     if (L.cork) { hp = G.hp; toast('The Cork Heart drags you back to the surface'); sfx.win(); }
     await wait(260);
   }
-  if (G.screen === 'reward') sfx.win(); else if (G.screen === 'over') { await wait(500); sfx.lose(); }
+  if (G.screen === 'reward') sfx.win(); else if (G.screen === 'over') { await wait(400); sfx.lose(); await flood(render); return setBusy(false); }
   setBusy(false); render();
   if (G.screen === 'fight' && G.fight.mute) toast(`${SUIT[G.fight.mute]} are muted this turn`);
 }
@@ -296,27 +319,82 @@ const HELP = `<h2>How to play</h2><ul>
   <li>Charms change the rules. Charts level up a hand type. Small decks draw their best cards more often.</li></ul>
   <p class="dim">Keys: 1 to 9 pick cards, Enter plays, D discards, E ends the turn, S sorts.</p>`;
 
-const begin = () => { G = E.newRun(menu.runner, menu.depth); news = []; commit(); render(); if (!meta.helped) { meta.helped = true; saveMeta(); show(HELP); } };
-const act = (fn, snd = 'tap') => { const ok = fn(); if (ok !== false) sfx[snd]?.(); commit(); render(); };
+const begin = async () => { await curtain(ACTS[0].n, 'Deck 1 of 3', () => { G = E.newRun(menu.runner, menu.depth); news = []; commit(); render(); }); if (!meta.helped) { meta.helped = true; saveMeta(); show(HELP); } };
+const act = (fn, snd = 'tap') => { const ok = fn(); if (ok !== false) sfx[snd]?.(); commit(); render(); return ok; };
+// Runs the action, then flies what you clicked into the place that now holds it.
+const DEST = { items: '[data-a=deck]', cards: '[data-a=deck]', charts: '[data-a=hands]' };
+function collect(el, kind, fn) {
+  const g = ghost(el), rare = el.classList.contains('r2');
+  if (act(fn, 'coin') === false) return g?.remove();
+  const to = kind === 'charms' ? [...app.querySelectorAll('.charm:not(.empty)')].at(-1) : app.querySelector(DEST[kind]);
+  deliver(g, to); if (rare) flash('gold');
+}
+function pickOne(id, el) {
+  const mode = G.pick.mode, c = G.deck.find(c => c.id === id), g = ghost(el);
+  if (act(() => E.pickCard(G, id), mode === 'remove' ? 'burn' : 'deal') === false) return g?.remove();
+  if (!g) return;
+  if (mode === 'remove') return burnUp(g);
+  if (mode === 'etch') { const t = document.createElement('div'); t.innerHTML = card(c); g.className = t.firstChild.className + ' carried'; g.innerHTML = t.firstChild.innerHTML; burst(g, 'spark', 22, 110); }
+  deliver(g, app.querySelector('[data-a=deck]'));
+}
+/* ---------- progress key ---------- */
+let pending = null;
+async function keyDialog() {
+  const key = await Key.make({ meta, run: load('fathom.run') });
+  show(`<h2>Progress key</h2><p>This key holds your unlocks, records and current run. Keep it somewhere safe, or paste it into the game on another device. It is a snapshot, so copy a new one after you play more.</p>
+    <textarea id="mykey" readonly rows="4" aria-label="Your progress key">${key}</textarea><div class="row"><button class="btn go" data-a="copykey">Copy key</button></div>
+    <h3>Have a key?</h3><textarea id="inkey" rows="3" aria-label="Paste a progress key" placeholder="Paste it here" spellcheck="false"></textarea><div class="row"><button class="btn" data-a="readkey">Check this key</button></div><p id="keymsg" role="status"></p>`);
+}
+async function copyKey() {
+  const box = $('#mykey'); box.select();
+  try { await navigator.clipboard.writeText(box.value); $('[data-a=copykey]').textContent = 'Copied'; } catch { $('#keymsg').textContent = 'Could not copy automatically. The key is selected, so press Ctrl+C.'; }
+}
+async function readKey() {
+  const say = $('#keymsg'); pending = null;
+  try {
+    const save = await Key.read($('#inkey').value);
+    if (save.run) { // must be drawable before it is allowed to replace anything
+      const mine = G; G = save.run;
+      try { if (G.screen === 'title' || !Object.hasOwn(SCREENS, G.screen)) throw new Error('bad screen'); SCREENS[G.screen](); if (G.fight) E.incoming(G); } finally { G = mine; }
+    }
+    pending = save;
+    const m = Key.merge(meta, save.meta, Object.keys(RUNNERS));
+    say.innerHTML = `This key works. You will have ${m.wins} wins, ${m.unlocked.length} of 3 characters and depth ${m.maxDepth}. ${save.run ? `It holds a run in ${ACTS[save.run.act].n} with ${save.run.hp} HP${load('fathom.run') ? ', <strong>which replaces the run you have here</strong>' : ''}.` : 'It holds no run, so any run you have here stays.'} <button class="btn go" data-a="loadkey">Load it</button>`;
+  } catch { say.textContent = 'That key does not work. Check that you pasted all of it.'; }
+}
+function loadKey() {
+  if (!pending) return;
+  Object.assign(meta, Key.merge(meta, pending.meta, Object.keys(RUNNERS))); saveMeta();
+  if (pending.run) store('fathom.run', pending.run);
+  pending = null; G = null; dlg.close(); render(); toast('Progress loaded'); sfx.win();
+}
 const DO = {
   runner: v => { menu.runner = v; render(); }, depth: v => { menu.depth = Math.max(0, Math.min(meta.maxDepth, menu.depth + +v)); render(); },
   start: begin, again: begin, resume: () => { G = load('fathom.run'); render(); }, quit: () => { G = null; dlg.close(); render(); }, help: () => show(HELP), close: () => dlg.close(),
-  boon: v => act(() => E.takeBoon(G, v), 'coin'),
-  go: v => { news = []; act(() => E.enter(G, ...v.split(',').map(Number)), 'deal'); if (G.screen === 'fight' && G.fight.type === 'boss') toast(ACTS[G.act].boss_line); },
+  intro, key: keyDialog, copykey: copyKey, readkey: readKey, loadkey: loadKey,
+  boon: (v, el) => collect(el, 'charms', () => E.takeBoon(G, v)),
+  go: async (v, el) => {
+    const [r, c] = v.split(',').map(Number), A = ACTS[G.act], enter = () => act(() => E.enter(G, r, c), 'deal');
+    news = [];
+    await walk([...app.querySelectorAll('.node.done')].at(-1), el);
+    if (G.map[r][c].t === 'boss') curtain(FOES[A.boss[0]].n, A.boss_line, enter); else enter();
+  },
   card: v => { v = +v; if (G.fight.locked.includes(v)) return toast('That card is chilled until next turn'); if (!sel.delete(v)) { if (sel.size >= 5) return toast('Five cards is the most you can play'); sel.add(v); } sfx.tap(); sync(); },
   target: v => { G.fight.target = +v; commit(); sync(); }, play: () => sel.size && playHand(), discard: () => sel.size && tossCards(), end: endTurn,
   sort: () => { meta.sort = meta.sort === 'rank' ? 'suit' : 'rank'; saveMeta(); render(); },
-  take: v => act(() => E.takeReward(G, ...v.split(',')), 'coin'), leave: () => act(() => E.leave(G)), buy: v => act(() => E.buy(G, ...v.split(',')), 'coin'), bheal: () => act(() => E.buyHeal(G), 'ward'), bremove: () => act(() => E.buyRemove(G)),
-  rest: v => act(() => E.rest(G, v), 'ward'), choose: v => act(() => E.choose(G, +v)), pick: v => act(() => E.pickCard(G, +v), 'deal'), cancel: () => act(() => E.pickCancel(G)),
+  take: (v, el) => { const [kind, i] = v.split(','); collect(el, G.reward[kind][i].chart ? 'charts' : kind, () => E.takeReward(G, kind, i)); },
+  leave: () => { const down = G.screen === 'reward' && G.reward.boss, go = () => act(() => E.leave(G)); if (down) curtain(ACTS[G.act + 1].n, `Deck ${G.act + 2} of 3`, go); else go(); },
+  buy: (v, el) => { const [kind, i] = v.split(','); collect(el, kind, () => E.buy(G, kind, i)); }, bheal: () => act(() => E.buyHeal(G), 'ward'), bremove: () => act(() => E.buyRemove(G)),
+  rest: v => act(() => E.rest(G, v), 'ward'), choose: v => act(() => E.choose(G, +v)), pick: (v, el) => pickOne(+v, el), cancel: () => act(() => E.pickCancel(G)),
   charm: v => { const m = G.charms[v], c = CHARMS[m.k]; show(`<h2>${c.n}</h2><p>${c.d}</p><p class="dim">${E.RARITY[c.r]} charm</p>${G.screen === 'over' ? '' : `<button class="btn" data-a="sell" data-v="${v}">Sell for ${E.sellPrice(m)} gold</button>`}`); },
   sell: v => { dlg.close(); act(() => E.sell(G, +v), 'coin'); },
   deck: () => { const B = G.screen === 'fight' && G.fight; show(`<h2>Your deck</h2><p>${G.deck.length} cards.${B ? ` ${B.draw.length} left to draw. Faded cards are in your hand or already used.` : ''}</p><div class="grid">${sorted(G.deck).map(c => card(c, { cls: B && !B.draw.includes(c.id) ? 'muted' : '' })).join('')}</div>`); },
   hands: () => show(`<h2>Hands</h2><table><tr><th>Hand</th><th>Level</th><th>Chips</th><th>Mult</th><th>Played</th></tr>${Object.entries(HANDS).reverse().map(([k, h]) => `<tr><td>${h.n}</td><td>${G.levels[k]}</td><td>${h.c + h.lc * (G.levels[k] - 1)}</td><td>×${h.m + h.lm * (G.levels[k] - 1)}</td><td>${G.counts[k] || 0}</td></tr>`).join('')}</table>`),
-  menu: () => show(`<h2>Menu</h2><div class="opts"><button class="btn" data-a="speed">Animation speed: ${meta.speed}×</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button><button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="help">How to play</button><button class="btn" data-a="quit">Save and quit to title</button></div>`),
-  motion: () => { meta.calm = !calm.matches; saveMeta(); document.body.classList.toggle('calm', meta.calm); if (!meta.calm) paint(0); DO.menu(); },
+  menu: () => show(`<h2>Menu</h2><div class="opts"><button class="btn" data-a="speed">Animation speed: ${meta.speed}×</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button><button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button><button class="btn" data-a="quit">Save and quit to title</button></div>`),
+  motion: () => { meta.calm = !calm.matches; saveMeta(); document.body.classList.toggle('calm', meta.calm); if (!meta.calm) paint(0); if (G) return DO.menu(); render(); intro(); },
   speed: () => { meta.speed = { 1: 2, 2: 4, 4: 1 }[meta.speed]; saveMeta(); DO.menu(); }, mute: () => { meta.quiet = !meta.quiet; if (drone) drone.gain.value = meta.quiet ? 0 : .025; saveMeta(); DO.menu(); },
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || busy) return; wake(); DO[el.dataset.a](el.dataset.v); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || busy) return; wake(); if (el.closest('#app')) point = mid(el); DO[el.dataset.a](el.dataset.v, el); });
 document.addEventListener('keydown', e => {
   if (busy || dlg.open || G?.screen !== 'fight' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const n = +e.key, k = e.key.toLowerCase();
@@ -341,3 +419,4 @@ function paint(t) {
 render();
 addEventListener('resize', () => { if (calm.matches) paint(0); });
 if (!calm.matches) paint(0);
+if (!meta.introSeen && !calm.matches) { meta.introSeen = true; saveMeta(); intro(); }

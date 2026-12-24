@@ -128,7 +128,7 @@ const Engine = (() => {
       { t: 'Step through', d: 'Lose 10 max HP, gain a rare charm', c: G => G.charms.length < SLOTS && G.maxHp > 30, f: G => { G.maxHp -= 10; G.hp = Math.min(G.hp, G.maxHp); const k = rollCharms(G, 1, 2)[0]; if (!k) return 'Only your own face comes back.'; gainCharm(G, k); return `Less of you comes back. It is holding the ${CHARMS[k].n}.`; } }] },
     { n: 'Lifeboat Nine', t: 'One lifeboat, still on its davits. A passenger sits upright inside, waiting to be lowered.', o: [
       { t: 'Lower the boat', d: 'Pay 20 gold, gain 10 max HP', c: G => G.gold >= 20, f: G => { G.gold -= 20; G.maxHp += 10; G.hp += 10; return 'It sinks upward, out of sight. You breathe easier.'; } },
-      { t: 'Rob the passenger', d: 'Gain 50 gold, lose 6 max HP', f: G => { G.gold += 50; G.maxHp -= 6; G.hp = Math.min(G.hp, G.maxHp); return '"I would have done the same," they say. They have your voice.'; } }] },
+      { t: 'Rob the passenger', d: 'Gain 50 gold, lose 6 max HP', f: G => { G.gold += 50; G.maxHp -= 6; G.hp = Math.min(G.hp, G.maxHp); return '“I would have done the same,” they say. They have your voice.'; } }] },
     { n: 'The Card Sharp', t: 'She deals to four empty chairs and wins every hand. "I can teach you something. It will cost a finger or a card."', o: [
       { t: 'Learn the double', d: 'Lose 10 HP. A card gains Echo', c: G => G.hp > 10, f: G => { hurt(G, 10); return pick(G, { mode: 'etch', mark: 'echo' }); } },
       { t: 'Learn the glass', d: 'Two cards gain Glass', f: G => pick(G, { mode: 'etch', mark: 'glass', left: 2 }) }] },

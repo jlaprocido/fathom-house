@@ -33,7 +33,15 @@
 
 **Keys:** `1` to `9` pick cards, `Enter` plays, `D` discards, `E` ends the turn, `S` sorts. Animation speed, motion and sound are in the menu.
 
-Runs save automatically in the browser's local storage. Clearing site data erases them.
+### Keeping your progress
+
+Runs save automatically in the browser's local storage, and clearing site data erases them. To back up or move your progress, open **Progress key** on the title screen or in the menu and copy the key. It holds your unlocks, records and current run. Paste it into the game on any device to carry on. Loading a key never lowers your records.
+
+A key is a snapshot, so copy a new one after you play more. There is no account and nothing is sent to a server.
+
+### Motion
+
+The game follows your system's reduced-motion setting until you choose otherwise with the **Motion** button on the title screen or in the menu.
 
 ## Run it locally
 
@@ -47,7 +55,9 @@ Open `index.html` in a browser. There is no build step.
 
 ```
 engine.js   Rules and content. No DOM, and the run state is plain JSON.
-ui.js       Screens, input, animation, sound and saving.
+ui.js       Screens, input, sound and saving.
+fx.js       Opening, transitions and effects. Never changes the run.
+key.js      Progress keys: makes, checks and merges them. No DOM.
 art.js      Creature art as inline SVG.
 style.css   Styles.
 test.js     Rule checks, plus a bot that plays full runs.
@@ -60,4 +70,4 @@ node test.js        # rule checks, then 60 bot runs in each of four setups
 node test.js 500    # more runs, for balance work
 ```
 
-The bot checks that no run gets stuck, no card is lost or duplicated, the preview always matches the result, and the state survives a save and reload at every step. It also prints win rates, fight lengths and causes of death.
+The bot checks that no run gets stuck, no card is lost or duplicated, the preview always matches the result, and the state survives a save and reload at every step. The script also tests that progress keys survive a round trip and that damaged or unsafe ones are refused. It prints win rates, fight lengths and causes of death.

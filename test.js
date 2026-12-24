@@ -2,6 +2,7 @@
 // node test.js 1000     same, with more runs, for balance numbers
 const assert = require('node:assert');
 const E = require('./engine.js');
+const Key = require('./key.js');
 
 /* rules */
 let id = 1;
@@ -87,7 +88,7 @@ function botRun(seed, runner, depth) {
   const rand = n => Math.floor(Math.random() * n);
   while (G.screen !== 'over') {
     assert(++steps < 600, 'run never ends on ' + G.screen);
-    G = JSON.parse(JSON.stringify(G)); // a save and reload at every step must be harmless
+    G = Key.parse(JSON.stringify(G)); // a save and reload at every step must be harmless, and any state must fit in a key
     if (G.screen === 'boon') E.takeBoon(G, G.boons[0]);
     else if (G.screen === 'map') {
       const w = { rest: G.hp < G.maxHp * .5 ? 9 : 1, shop: G.gold > 90 ? 6 : 1, elite: G.hp > G.maxHp * .7 ? 5 : 0, treasure: 8, event: 3, fight: 3, boss: 1 };
@@ -116,4 +117,15 @@ for (const [runner, depth] of [['gambler', 0], ['stoker', 0], ['warden', 0], ['g
   console.log('  deaths', Object.entries(ends).sort((a, b) => b[1] - a[1]).map(e => e.join(' ')).join(', '));
   console.log('  turns ', Object.entries(len).sort().map(([k, [t, n]]) => `${k} ${(t / n).toFixed(1)}`).join(', '));
 }
-console.log('ok');
+
+(async () => { // progress keys
+  const runners = Object.keys(E.RUNNERS), mine = { runs: 5, wins: 2, best: 900, maxDepth: 1, helped: true, speed: 2, unlocked: ['gambler', 'stoker'] };
+  const run = E.newRun('gambler', 0, 3), key = await Key.make({ meta: mine, run });
+  assert.deepEqual(await Key.read(key.replace(/(.{60})/g, '$1\n ')), { meta: mine, run }, 'survives line breaks');
+  for (const bad of ['', 'hello', key.slice(0, -9), key.slice(0, 60) + 'AAAA' + key.slice(64), 'FATHOM1-']) await assert.rejects(Key.read(bad));
+  for (const run of [{ v: 1, hp: '<img src=x>' }, { v: 1, id: '1" onclick="x' }, { v: 2 }]) await assert.rejects(async () => Key.read(await Key.make({ meta: {}, run })));
+  const m = Key.merge(mine, { runs: 1, wins: 9, best: 'x', maxDepth: 99, speed: 7, unlocked: ['warden', 'nobody'] }, runners);
+  assert.deepEqual(m, { ...mine, wins: 9, maxDepth: 8, unlocked: runners });
+  assert.deepEqual(Key.merge(mine, {}, runners), mine);
+  console.log(`ok, a fresh run makes a ${key.length} character key`);
+})();
