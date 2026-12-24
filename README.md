@@ -1,0 +1,63 @@
+<div align="center">
+
+# Fathom House
+
+**A poker roguelike deckbuilder set in the casino of a sunken liner.**
+
+![JavaScript](https://img.shields.io/badge/JavaScript-no_dependencies-dba545)
+![Runs in the browser](https://img.shields.io/badge/runs_in-the_browser-12323a)
+
+[Play](https://jameslaprocido.com/fathom-house/) · [How it plays](#how-it-plays) · [Run it locally](#run-it-locally) · [Development](#development)
+
+![A boss fight against the Lantern Widow, with five clubs selected and the damage previewed](docs/images/fight.png)
+
+</div>
+
+## Why
+
+- **Every hand is a decision.** Black cards strike and red cards guard, so the best poker hand is not always the right one.
+- **Nothing is hidden.** Foes show their next move, and the preview uses the same scoring function as the real play.
+- **Nothing to install.** Plain HTML, CSS and JavaScript. It also runs from a double-clicked file, offline.
+
+## How it plays
+
+| | |
+|---|---|
+| **Fight** | Play up to 5 cards as a poker hand. Chips × Mult becomes damage from black cards and Ward from red ones. |
+| **Explore** | Three decks of branching rooms: fights, elites, shops, rests, events and a boss on each. |
+| **Build** | 31 charms, 6 card marks, levels for every hand type, and a deck you can add to, copy from or thin out. |
+| **Survive** | 18 foes that burn, chill, mute suits and clog your deck. Some halve the hands you lean on. |
+| **Return** | Three characters, two of them unlockable, and 8 extra depths of difficulty. |
+
+![The map, with branching paths leading to the boss](docs/images/map.png)
+
+**Keys:** `1` to `9` pick cards, `Enter` plays, `D` discards, `E` ends the turn, `S` sorts. Animation speed, motion and sound are in the menu.
+
+Runs save automatically in the browser's local storage. Clearing site data erases them.
+
+## Run it locally
+
+```bash
+git clone https://github.com/jlaprocido/fathom-house.git
+```
+
+Open `index.html` in a browser. There is no build step.
+
+## Development
+
+```
+engine.js   Rules and content. No DOM, and the run state is plain JSON.
+ui.js       Screens, input, animation, sound and saving.
+art.js      Creature art as inline SVG.
+style.css   Styles.
+test.js     Rule checks, plus a bot that plays full runs.
+```
+
+With [Node.js](https://nodejs.org) installed:
+
+```bash
+node test.js        # rule checks, then 60 bot runs in each of four setups
+node test.js 500    # more runs, for balance work
+```
+
+The bot checks that no run gets stuck, no card is lost or duplicated, the preview always matches the result, and the state survives a save and reload at every step. It also prints win rates, fight lengths and causes of death.
