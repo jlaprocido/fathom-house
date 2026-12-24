@@ -7,7 +7,7 @@
 html, body { height: 100%; }
 body { background: var(--deep); color: var(--text); font: 16px/1.35 var(--ui); overflow-x: hidden; }
 #sea { position: fixed; inset: 0; width: 100%; height: 100%; }
-#app { position: relative; min-height: 100%; display: flex; flex-direction: column; }
+#app { position: relative; overflow: clip; min-height: 100%; display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--bone); outline-offset: 2px; }
@@ -71,7 +71,7 @@ button.card:hover { transform: translateY(-6px); }
 .foe { width: 240px; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 6px; text-align: center; }
 .foe.boss { width: 320px; }
 .foe svg { width: min(100%, 25vh); min-width: 130px; overflow: visible; animation: bob 4s ease-in-out infinite; }
-.foe.boss svg { width: min(100%, 27vh); }
+.foe.boss svg { width: min(100%, 26vh); }
 .foe:nth-child(2) svg { animation-delay: -1.7s; }
 @keyframes bob { 50% { transform: translateY(-7px) rotate(.7deg); } }
 .foe .b { fill: var(--body, #2e6670); } .foe .l { fill: var(--light, #47858b); } .foe .d { fill: #081a1f; } .foe .bone { fill: #ddd2b6; } .foe .g { fill: var(--glow, #ffd27a); } .foe .soft { opacity: .22; } .foe .s { fill: none; stroke: var(--light, #47858b); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -149,3 +149,53 @@ dialog h2 { margin-bottom: 14px; } dialog p, dialog li { margin-bottom: 9px; } d
   .title { grid-template-columns: 1fr; } .page { padding: 20px 14px; } .offer { width: calc(50% - 8px); }
 }
 .calm *, .calm *::before, .calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .calm .float { animation: none !important; }
+
+/* ---------- entrances: .enter is on #app only for the first draw of a screen ---------- */
+@keyframes flipin { from { opacity: 0; transform: perspective(700px) translateY(50px) rotateY(75deg); } }
+@keyframes surface { from { opacity: 0; scale: .3; } }
+@keyframes slidein { from { opacity: 0; translate: -26px 0; } }
+@keyframes arrive { from { opacity: 0; translate: 0 90px; scale: .8; filter: brightness(.1); } }
+@keyframes letter { from { opacity: 0; transform: translateY(.9em) rotate(12deg); filter: blur(6px); } }
+@keyframes gleam { 50% { box-shadow: 0 0 26px #dba54580; } }
+.enter .page > h2, .enter .page > .story, .enter .page > p { animation: slidein .45s backwards; } .enter .page > .story { animation-delay: .12s; }
+.enter .offer { animation: flipin .5s backwards calc(var(--i) * 90ms + .15s) cubic-bezier(.2, .9, .3, 1.1); } .offer.r2 { animation: gleam 2.4s infinite; }
+.enter .offer.r2 { animation: flipin .5s backwards calc(var(--i) * 90ms + .15s), gleam 2.4s 1s infinite; }
+.enter .opts .btn, .enter .runner, .enter .stats dd { animation: slidein .4s backwards calc(var(--i) * 80ms + .25s); }
+.enter .grid .card { animation: surface .25s backwards calc(var(--i) * 12ms); }
+.enter .node { animation: surface .4s backwards calc(var(--i) * 70ms); } .enter .node.open { animation: surface .4s backwards calc(var(--i) * 70ms), beckon 1.6s 1s ease-in-out infinite; }
+.enter .map svg { animation: fadein .8s backwards .2s; } @keyframes fadein { from { opacity: 0; } }
+.enter .foe { animation: arrive .7s backwards calc(var(--i) * 140ms) cubic-bezier(.2, .8, .3, 1); }
+.result { animation: slidein .5s backwards; }
+.title h1 span { display: inline-block; } .title h1 i { display: inline-block; font-style: normal; } .enter .title h1 i { animation: letter .7s backwards calc(var(--i) * 55ms) cubic-bezier(.2, .9, .3, 1.2); }
+.row.small { gap: 8px; } .row.small .btn { flex: 1 1 auto; padding: 8px 12px; }
+
+/* ---------- effects ---------- */
+.bit { position: absolute; } .carried { position: absolute; z-index: 2; margin: 0 !important; opacity: 1; pointer-events: none; animation: none !important; }
+.spark { background: var(--brass); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); width: 16px; height: 16px; }
+.ember { width: 9px; height: 9px; border-radius: 50% 50% 50% 0; background: #ff8b3d; } .bubble { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #bfe4df; } .heart { width: 9px; height: 9px; border-radius: 50%; background: #7ed0a4; }
+.coin { width: 20px; height: 20px; border-radius: 50%; background: var(--brass); border: 3px solid #f6d991; box-shadow: 0 2px 4px #0008; }
+.lantern { width: 26px; height: 26px; border-radius: 50%; background: #ffe1a0; box-shadow: 0 0 22px 10px #ffd27a99; }
+.slash { width: 230px; height: 9px; background: linear-gradient(90deg, #fff0, #fff 45%, #f2c56b 60%, #fff0); clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%); } .slash.red { background: linear-gradient(90deg, #ea6a5200, #ff8a70 50%, #ea6a5200); height: 13px; }
+.flash { inset: 0 !important; } .flash.red { box-shadow: inset 0 0 160px #d5402ecc; } .flash.gold { background: radial-gradient(circle, #dba54566, #dba54500 65%); }
+.banner { font: 700 clamp(44px, 9vw, 110px)/1 var(--ui); font-stretch: condensed; color: var(--bone); white-space: nowrap; text-shadow: 0 5px 0 #a53434, 0 12px 34px #000; }
+.float.heal { color: #7ed0a4; } .guard { animation: guard .45s; } @keyframes guard { 40% { box-shadow: 0 0 0 5px var(--ward), 0 0 30px var(--ward); } } .me { border-radius: 4px; }
+body.low::after { content: ''; position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 130px #b3301f; animation: low 1.8s ease-in-out infinite; } @keyframes low { 50% { opacity: .35; } } .calm.low::after { opacity: .5; animation: none; }
+.curtain { position: fixed; inset: 0; z-index: 80; overflow: hidden; display: grid; place-items: center; text-align: center; }
+.curtain i { position: absolute; top: 0; bottom: 0; width: 50.2%; background: repeating-linear-gradient(90deg, #0f2a31 0 78px, #0b2026 78px 82px); } .curtain i:first-child { left: 0; border-right: 6px solid var(--brass); } .curtain i:nth-child(2) { right: 0; border-left: 6px solid var(--brass); }
+.curtain div { position: relative; padding: 34px 48px; background: #07171b; border: 2px solid var(--brass); max-width: 88vw; } .curtain strong { display: block; font-size: clamp(38px, 7vw, 84px); line-height: 1; color: var(--bone); } .curtain p { margin-top: 12px; }
+.flood { position: fixed; inset: 0; z-index: 70; background: linear-gradient(#1c5560, #050f13 60%); border-top: 6px solid #8fc7c6; }
+
+/* ---------- opening ---------- */
+#intro { position: fixed; inset: 0; z-index: 90; background: #050f13; cursor: pointer; overflow: hidden; } #intro.out { opacity: 0; transition: opacity .65s; pointer-events: none; }
+#intro svg { width: 100%; height: 100%; } #intro p { position: absolute; left: 0; right: 0; bottom: 14%; margin: auto; padding: 0 20px; text-align: center; font-size: clamp(20px, 3vw, 34px); color: var(--bone); text-shadow: 0 2px 12px #000; opacity: 0; animation: caption 3s 1s; } #intro p + p { animation: caption 3.4s 5.1s; }
+#intro small { position: absolute; right: 20px; bottom: 16px; color: var(--dim); font-size: 14px; }
+@keyframes caption { 18%, 80% { opacity: 1; } }
+#intro .world { animation: camera 4.4s 1.9s both cubic-bezier(.5, 0, .3, 1); } @keyframes camera { to { transform: translateY(-860px); } }
+#intro .ship { animation: sink 6.2s both; } @keyframes sink { 0% { transform: translate(330px, 232px); } 24% { transform: translate(392px, 232px) rotate(1deg); } 40% { transform: translate(410px, 268px) rotate(17deg); animation-timing-function: ease-in; } 92% { transform: translate(400px, 1192px) rotate(-9deg); animation-timing-function: ease-out; } 95% { transform: translate(400px, 1184px) rotate(-5deg); } 100% { transform: translate(400px, 1190px) rotate(-6deg); } }
+#intro .lights { animation: lightsout 1.6s 2.1s both steps(1); } @keyframes lightsout { 0%, 22%, 44% { opacity: 1; } 12%, 34%, 60% { opacity: .15; } 70% { opacity: .7; } 80%, 100% { opacity: 0; } }
+#intro .casino { animation: casino 1.6s 2.1s infinite; } @keyframes casino { 50% { opacity: .65; } }
+#intro .wave { animation: wave 2s linear infinite; } @keyframes wave { to { transform: translateX(100px); } }
+#intro .air { animation: air 7s linear both; } @keyframes air { to { transform: translateY(-420px); } }
+
+/* ---------- progress key ---------- */
+dialog textarea { width: 100%; background: #0a1e24; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 10px; font: 14px/1.4 Consolas, monospace; resize: vertical; word-break: break-all; } dialog h3 { margin: 26px 0 10px; font-size: 21px; } #keymsg { margin-top: 14px; } #keymsg .btn { margin-top: 10px; display: block; }
