@@ -63,6 +63,7 @@ scene.js      The three rooms, painted once and lit every frame.
 ui.js         Screens, input, sound and saving.
 fx.js         Opening, transitions and effects. Never changes the run.
 key.js        Progress keys: makes, checks and merges them. No DOM.
+sound.js      The score and every effect, synthesised live. No audio files.
 style.css     Styles.
 test.js       Rule checks, plus a bot that plays full runs.
 ```

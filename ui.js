@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: play on, unsaved */ } };
 
-const meta = { runs: 0, wins: 0, best: 0, unlocked: ['gambler'], maxDepth: 0, endings: [], speed: 1, quiet: false, sort: 'rank', helped: false, ...load('fathom.meta') };
+const meta = { runs: 0, wins: 0, best: 0, unlocked: ['gambler'], maxDepth: 0, endings: [], speed: 1, quiet: false, music: .6, sound: .8, sort: 'rank', helped: false, ...load('fathom.meta') };
 // Follows the system setting until the player picks one in the menu.
 const calm = { get matches() { return meta.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches; } };
 document.body.classList.toggle('calm', calm.matches);
@@ -12,27 +12,16 @@ const saveMeta = () => store('fathom.meta', meta);
 let G = null, sel = new Set(), busy = false, shownHand = new Set(), menu = { runner: 'gambler', depth: 0 }, news = [];
 
 /* ---------- sound ---------- */
-let ac, drone;
-function wake() {
-  if (ac) return;
-  ac = new AudioContext();
-  drone = ac.createGain(); drone.gain.value = meta.quiet ? 0 : .025; drone.connect(ac.destination);
-  for (const f of [55, 55.4, 82.5]) { const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(drone); o.start(); }
+const sfx = Sound.sfx, levels = () => meta.quiet ? [0, 0] : [meta.music, meta.sound];
+const wake = () => Sound.wake(...levels());
+// Deeper voices for bigger foes.
+const VOICE = { gull: 210, jelly: 165, squid: 120, bellman: 130, chandel: 150, widow: 175, harbour: 72, pit: 58, fathom: 44 };
+function cue(screen) {
+  if (!G) return Sound.song('title');
+  const boss = G.fight?.type === 'boss', past = boss && G.fight.enemies.some(e => FOES[e.k].moves2 && e.hp > 0 && e.hp <= e.maxHp / 2);
+  if (screen === 'fight') Sound.song(boss ? 'boss' : 'fight', G.act, past ? 2 : +(G.hp <= G.maxHp / 4 || G.fight.type === 'elite'));
+  else Sound.song(screen === 'over' ? (G.ending === 'fold' ? 'fold' : G.won ? 'title' : 'lose') : screen === 'scene' ? 'story' : screen === 'shop' || screen === 'rest' ? screen : 'map', screen === 'map' ? G.act : 0);
 }
-function tone(f, d = .12, type = 'sine', v = .12, to = f, at = 0) {
-  if (!ac || meta.quiet) return;
-  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
-  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
-  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
-}
-const sfx = {
-  tap: () => tone(520, .05, 'triangle', .1, 380), deal: () => tone(240, .07, 'triangle', .1, 480),
-  tick: i => tone(330 * 2 ** (Math.min(i, 24) / 12), .12, 'triangle', .16), charm: i => { tone(495 * 2 ** (Math.min(i, 24) / 12), .18, 'sine', .16); },
-  door: () => { tone(90, .3, 'sawtooth', .1, 45); tone(60, .5, 'sine', .25, 30, .3); }, burn: () => tone(700, .5, 'sawtooth', .05, 90),
-  slam: big => { tone(150, .35, 'sawtooth', .16, 36); tone(70, .5, 'sine', big ? .5 : .3, 28); }, ward: () => tone(300, .25, 'sine', .14, 620), hurt: () => { tone(190, .3, 'square', .1, 50); },
-  win: () => [392, 494, 587, 784].forEach((f, i) => tone(f, .3, 'triangle', .13, f, i * .09)), lose: () => [294, 247, 196, 98].forEach((f, i) => tone(f, .6, 'sine', .18, f * .97, i * .25)), coin: () => { tone(880, .08, 'square', .05); tone(1320, .16, 'square', .05, 1320, .07); },
-};
 
 /* ---------- pieces ---------- */
 const GLYPH = { S: '♠\uFE0E', C: '♣\uFE0E', H: '♥\uFE0E', D: '♦\uFE0E', X: '✕' };
@@ -86,7 +75,7 @@ const SCREENS = {
       <p class="dim" style="margin-top:18px">${meta.runs ? `${meta.runs} run${meta.runs === 1 ? '' : 's'}, ${meta.wins} won, best hand ${meta.best} damage. ${meta.endings.length} of 3 endings found.` : ''}</p></div>
       <div class="right">${run?.v === 2 ? '<button class="btn go" data-a="resume">Continue your run</button>' : ''}${cards}
       ${meta.maxDepth ? `<div class="depth"><button class="btn" data-a="depth" data-v="-1" aria-label="Shallower">−</button><div><strong>Depth ${menu.depth}</strong><br><small class="dim">Foes have ${menu.depth * 12}% more HP and hit ${menu.depth * 7}% harder</small></div><button class="btn" data-a="depth" data-v="1" aria-label="Deeper">+</button></div>` : ''}
-      <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><div class="row small"><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button>${calm.matches ? '' : '<button class="btn" data-a="intro">Watch intro</button>'}<button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button></div></div></main>`;
+      <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><div class="row small"><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button>${calm.matches ? '' : '<button class="btn" data-a="intro">Watch intro</button>'}<button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button></div></div></main>`;
   },
   scene() {
     const { id, said } = G.scene, S = STORY.SCENES[id], lines = said === false ? S.lines(G).map(l => l[G.runner] || l) : [S.choices[said].say];
@@ -178,6 +167,8 @@ function render() {
   app.querySelectorAll('.offer, .opts .btn, .runner, .foe, .stats dd, .grid .card').forEach((el, i) => el.style.setProperty('--i', i));
   document.body.classList.toggle('low', screen === 'fight' && G.hp <= G.maxHp / 4);
   changes(screen);
+  cue(screen);
+  if (fresh && screen === 'scene' && STORY.SCENES[G.scene.id].who === 'ada') sfx.key();
   if (calm.matches) paint();
   if (key) app.querySelector(key)?.focus({ preventScroll: true });
 }
@@ -312,11 +303,11 @@ async function endTurn() {
     const el = foeEl(L.i);
     if (L.burn) {
       foeHp[L.i] -= L.burn;
-      float(el, `Burn ${L.burn}`); pose(L.i, 'hit'); setBar(L.i, foeHp[L.i]); tone(140, .2, 'sawtooth', .07, 60); burst(el, 'ember', 14, 90);
+      float(el, `Burn ${L.burn}`); pose(L.i, 'hit'); setBar(L.i, foeHp[L.i]); sfx.burn(); burst(el, 'ember', 14, 90);
       if (L.dead) { fell(L.i); const end = STORY.BARKS[G.fight.enemies[L.i].k]?.end; if (end) { say(end, el); await wait(1500); } }
       await wait(380); continue;
     }
-    float(el, L.name); pose(L.i, 'atk'); await wait(300);
+    float(el, L.name); pose(L.i, 'atk'); sfx.growl(VOICE[G.fight.enemies[L.i].k] || 98); await wait(300);
     for (const h of L.hits) {
       hp = Math.max(0, hp - h.dmg); ward -= h.blocked;
       $('#ward').textContent = ward; $('#hp').textContent = hp; $('#hptext').textContent = `${hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(hp, G.maxHp) + '%';
@@ -443,11 +434,13 @@ const DO = {
   sell: v => { dlg.close(); act(() => E.sell(G, +v), 'coin'); },
   deck: () => { const B = G.screen === 'fight' && G.fight; show(`<h2>Your deck</h2><p>${G.deck.length} cards.${B ? ` ${B.draw.length} left to draw. Faded cards are in your hand or already used.` : ''}</p><div class="grid">${sorted(G.deck).map(c => card(c, { cls: B && !B.draw.includes(c.id) ? 'muted' : '' })).join('')}</div>`); },
   hands: () => show(`<h2>Hands</h2><table><tr><th>Hand</th><th>Level</th><th>Chips</th><th>Mult</th><th>Played</th></tr>${Object.entries(HANDS).reverse().map(([k, h]) => `<tr><td>${h.n}</td><td>${G.levels[k]}</td><td>${h.c + h.lc * (G.levels[k] - 1)}</td><td>×${h.m + h.lm * (G.levels[k] - 1)}</td><td>${G.counts[k] || 0}</td></tr>`).join('')}</table>`),
-  menu: () => show(`<h2>Menu</h2><div class="opts"><button class="btn" data-a="speed">Animation speed: ${meta.speed}×</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button><button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button><button class="btn" data-a="quit">Save and quit to title</button></div>`),
+  menu: () => show(`<h2>Menu</h2><div class="opts"><button class="btn" data-a="speed">Animation speed: ${meta.speed}×</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button><label class="vol">Music<input type="range" min="0" max="1" step=".05" value="${meta.music}" data-vol="music"></label><label class="vol">Effects<input type="range" min="0" max="1" step=".05" value="${meta.sound}" data-vol="sound"></label><button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button><button class="btn" data-a="quit">Save and quit to title</button></div>`),
   motion: () => { meta.calm = !calm.matches; saveMeta(); document.body.classList.toggle('calm', meta.calm); if (!looping) loop(); if (G) return DO.menu(); render(); intro(); },
-  speed: () => { meta.speed = { 1: 2, 2: 4, 4: 1 }[meta.speed]; saveMeta(); DO.menu(); }, mute: () => { meta.quiet = !meta.quiet; if (drone) drone.gain.value = meta.quiet ? 0 : .025; saveMeta(); DO.menu(); },
+  speed: () => { meta.speed = { 1: 2, 2: 4, 4: 1 }[meta.speed]; saveMeta(); DO.menu(); }, mute: () => { meta.quiet = !meta.quiet; Sound.volume(...levels()); saveMeta(); if (G) DO.menu(); else render(); },
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || busy) return; wake(); if (el.closest('#app')) point = mid(el); DO[el.dataset.a](el.dataset.v, el); });
+document.addEventListener('input', e => { const k = e.target.dataset.vol; if (!k) return; meta[k] = +e.target.value; meta.quiet = false; Sound.volume(...levels()); });
+document.addEventListener('change', e => { if (e.target.dataset.vol) { saveMeta(); sfx.coin(); DO.menu(); } });
 document.addEventListener('keydown', e => {
   if (busy || dlg.open || G?.screen !== 'fight' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const n = +e.key, k = e.key.toLowerCase();

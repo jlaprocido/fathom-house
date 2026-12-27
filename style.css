@@ -194,6 +194,8 @@ body.low::after { content: ''; position: fixed; inset: 0; pointer-events: none; 
 /* ---------- progress key ---------- */
 dialog textarea { width: 100%; background: #0a1e24; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 10px; font: 14px/1.4 Consolas, monospace; resize: vertical; word-break: break-all; } dialog h3 { margin: 26px 0 10px; font-size: 21px; } #keymsg { margin-top: 14px; } #keymsg .btn { margin-top: 10px; display: block; }
 
+.vol { display: flex; align-items: center; gap: 16px; min-height: 44px; } .vol input { flex: 1; accent-color: var(--brass); }
+
 /* ---------- story ---------- */
 .page.scene { max-width: 1180px; display: grid; grid-template-columns: minmax(0, 460px) 1fr; gap: 20px 48px; align-items: center; } .portrait { width: 100%; aspect-ratio: 280 / 240; } .who { color: var(--brass); font-weight: 600; margin-bottom: 4px; }
 .words { display: grid; gap: 14px; } .line { animation: speak .6s backwards calc(var(--n) * .55s + .15s); } .words .opts { margin-top: 8px; animation: speak .5s backwards calc(var(--n) * .3s + .15s); } @keyframes speak { from { opacity: 0; transform: translateY(10px); } } .enter .words .opts .btn { animation: none; }

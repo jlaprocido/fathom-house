@@ -4,6 +4,10 @@ const assert = require('node:assert');
 const E = require('./engine.js');
 const Key = require('./key.js');
 
+for (const [k, s] of Object.entries(require('./sound.js').SONGS)) { // every bar is full, and every chord has a bar of tune
+  assert.equal(s.melody.length, s.chords.length, k); s.melody.forEach((b, i) => assert.equal(b.beats, s.beats, `${k} bar ${i + 1}`)); assert(s.chords.every(c => c.tones && c.root >= 0), k);
+}
+
 /* rules */
 let id = 1;
 const C = str => str.split(' ').map(x => ({ id: id++, r: { J: 11, Q: 12, K: 13, A: 14 }[x.slice(0, -1)] || +x.slice(0, -1), s: x.slice(-1), e: null }));
