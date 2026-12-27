@@ -45,14 +45,14 @@ const Scene = (() => {
       for (const m of [-1, 1]) for (let t = 0; t < 5; t++) { const x = cx + m * (330 + t * 92 + rand(t + 3) * 20) * s, n = 9 + rand(t * 3 + m) * 17 | 0, w = (31 + t * 4) * s; for (let i = 0; i < n; i++) { const y = F + (10 + t * 16) * s - i * 9.5 * s, o = (rand(i + t * 9) - .5) * 6 * s; c.fillStyle = ['#7b2727', '#a58846', '#20343a'][(i + t) % 3]; c.beginPath(); c.ellipse(x + o, y, w, 9 * s, 0, 0, TAU); c.fill(); c.strokeStyle = '#0009'; c.lineWidth = 1.5 * s; c.stroke(); } }
     }
     g = c.createLinearGradient(0, F - 60 * s, 0, F + 130 * s); g.addColorStop(0, LIGHT[act] + '00'); g.addColorStop(.45, LIGHT[act] + '20'); g.addColorStop(1, LIGHT[act] + '00'); c.fillStyle = g; c.fillRect(0, 0, W, H); // haze on the floor line
-    g = c.createRadialGradient(cx, H * .42, H * .3, cx, H * .5, Math.max(W, H) * .72); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000c'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    g = c.createRadialGradient(cx, H * .42, H * .3, cx, H * .5, Math.max(W, H) * .72); g.addColorStop(0, '#0000'); g.addColorStop(1, '#0009'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     return v;
   }
 
   const motes = Array.from({ length: 60 }, (_, i) => ({ x: rand(i), y: rand(i + 99), z: .3 + rand(i + 7) * 1.1, w: rand(i + 31) * 9 }));
   function paint(c, W, H, act, t, dim) {
     const k = act + ':' + W + ':' + H; if (k !== key) { still = room(act, W, H); key = k; }
-    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(still, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.fillStyle = SKY[act][1]; c.fillRect(0, 0, W, H); c.drawImage(still, 0, 0);
     const F = H * .43, cx = W / 2, s = H / 720;
     if (act === 0) for (let i = 0; i < 11; i++) { const x = ((t * 26 + i * 31 + Math.sin(i * 5) * 36) % (W + 260)) - 130, y = F - (168 + Math.sin(i * 7) * 42 + Math.sin(t * 1.2 + i) * 6) * s; c.fillStyle = '#0a2a32'; c.beginPath(); c.ellipse(x, y, 10 * s, 3.8 * s, 0, 0, TAU); c.moveTo(x - 8 * s, y); c.lineTo(x - 17 * s, y - 5 * s); c.lineTo(x - 17 * s, y + 5 * s); c.fill(); }
     if (act === 2) for (let i = 0; i < 7; i++) { const o = Math.max(0, Math.sin(t * .35 + i * 2.1)) ** .5, x = cx + (i - 3) * 172 * s + (i === 3 ? 90 * s : 0), y = F - (200 + (i % 3) * 52) * s, r = (17 + (i % 2) * 9) * s; if (o < .05) continue; c.globalAlpha = .5 * o; c.fillStyle = '#c9b98e'; c.beginPath(); c.ellipse(x, y, r * 1.7, r * o, 0, 0, TAU); c.fill(); c.fillStyle = '#a3302a'; c.beginPath(); c.ellipse(x + Math.sin(t * .4 + i) * r * .5, y, r * .62, r * .62 * o, 0, 0, TAU); c.fill(); c.fillStyle = '#050202'; c.beginPath(); c.ellipse(x + Math.sin(t * .4 + i) * r * .5, y, r * .22, r * .5 * o, 0, 0, TAU); c.fill(); }
@@ -64,5 +64,5 @@ const Scene = (() => {
     for (let i = 0; i < 12; i++) { const left = i % 2, n = i >> 1, x0 = left ? n * 26 * s - 8 : W - n * 26 * s + 8, h = (320 - n * 46) * s; c.lineWidth = (17 - n * 2) * s; c.beginPath(); c.moveTo(x0, H); for (let j = 1; j <= 6; j++) c.lineTo(x0 + Math.sin(t * .9 + i + j * .7) * j * 3.6 * s + (left ? 1 : -1) * j * j * .7 * s, H - h * j / 6); c.stroke(); }
     if (dim) { c.fillStyle = `rgba(4,14,17,${dim})`; c.fillRect(0, 0, W, H); }
   }
-  return { paint };
+  return { paint, reset: () => { key = ''; } };
 })();

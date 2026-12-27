@@ -343,5 +343,5 @@ const Creatures = (() => {
     }
     c.globalCompositeOperation = 'source-over';
   }
-  return { draw, W, HT, kinds: Object.keys(CAST) };
+  return { reset: () => halos.clear(), draw, W, HT, kinds: Object.keys(CAST) };
 })();

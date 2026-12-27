@@ -457,18 +457,23 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- one frame ---------- */
-const sea = $('#sea'), cx = sea.getContext('2d', { alpha: false }), DIM = { fight: 0, scene: .3, title: .25, over: .5 };
+const sea = $('#sea'), cx = sea.getContext('2d', { alpha: false }), DIM = { fight: 0, scene: .3, title: .25, over: .4 };
 let looping = false, cost = 0, odd = false;
 function paint() {
+  if (!innerWidth || !innerHeight) return; // a pane that has not opened yet
   const now = performance.now();
   if (sea.width !== innerWidth || sea.height !== innerHeight) { sea.width = innerWidth; sea.height = innerHeight; }
-  Scene.paint(cx, sea.width, sea.height, G?.act || 0, calm.matches ? 4 : now / 1000, DIM[G ? G.screen : 'title'] ?? .62);
+  Scene.paint(cx, sea.width, sea.height, G?.act || 0, calm.matches ? 4 : now / 1000, DIM[G ? G.screen : 'title'] ?? .42);
   // On a slow device the cast is redrawn every other frame, which halves the heaviest work.
   if (cost < 7 || (odd = !odd)) drawCast(now);
   cost += (performance.now() - now - cost) * .05;
 }
-function loop() { looping = !calm.matches; if (looping) { paint(); requestAnimationFrame(loop); } }
+function loop() { looping = !calm.matches; if (looping) { requestAnimationFrame(loop); paint(); } }
 render();
 addEventListener('resize', () => { app.querySelectorAll('canvas').forEach(v => { v.sized = false; }); if (calm.matches) paint(); });
+// A graphics reset or a long sleep wipes stored canvases to black, so rebuild whatever is only painted once.
+const repaint = () => { Scene.reset(); Creatures.reset(); if (calm.matches) paint(); };
+document.addEventListener('contextrestored', repaint, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) repaint(); });
 loop();
 if (!meta.introSeen && !calm.matches) { meta.introSeen = true; saveMeta(); intro(); }
