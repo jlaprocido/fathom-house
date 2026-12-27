@@ -129,6 +129,7 @@ function intro() {
   let over = false;
   const end = e => {
     if (over) return; over = true;
+    if (e) wake();
     e?.preventDefault(); e?.stopPropagation();
     clearTimeout(timer); removeEventListener('keydown', end, true); removeEventListener('click', end, true);
     delete app.dataset.screen; render(); // replays the title's own entrance

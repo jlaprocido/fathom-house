@@ -19,7 +19,7 @@ const Key = (() => {
     if (!key.startsWith(PREFIX) || key.length > 20000) throw new Error('not a key');
     const raw = atob(key.slice(PREFIX.length).replaceAll('-', '+').replaceAll('_', '/'));
     const save = parse(await pipe(Uint8Array.from(raw, c => c.charCodeAt(0)), new DecompressionStream('deflate')).text());
-    if (!save?.meta || typeof save.meta !== 'object' || (save.run && save.run.v !== 2)) throw new Error('not a save');
+    if (!save?.meta || typeof save.meta !== 'object' || (save.run && save.run.v !== 3)) throw new Error('not a save');
     return save;
   }
   // Loading a key only ever adds to the records already here.
