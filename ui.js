@@ -1,10 +1,10 @@
 // Screens, input, animation, sound, saving. All rules live in engine.js.
-const E = Engine, { HANDS, MARKS, CHARMS, FOES, RUNNERS, EVENTS, ACTS } = E;
+const E = Engine, { HANDS, MARKS, CHARMS, FOES, RUNNERS, EVENTS, ACTS, STORY } = E;
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: play on, unsaved */ } };
 
-const meta = { runs: 0, wins: 0, best: 0, unlocked: ['gambler'], maxDepth: 0, speed: 1, quiet: false, sort: 'rank', helped: false, ...load('fathom.meta') };
+const meta = { runs: 0, wins: 0, best: 0, unlocked: ['gambler'], maxDepth: 0, endings: [], speed: 1, quiet: false, sort: 'rank', helped: false, ...load('fathom.meta') };
 // Follows the system setting until the player picks one in the menu.
 const calm = { get matches() { return meta.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches; } };
 document.body.classList.toggle('calm', calm.matches);
@@ -29,6 +29,7 @@ function tone(f, d = .12, type = 'sine', v = .12, to = f, at = 0) {
 const sfx = {
   tap: () => tone(520, .05, 'triangle', .1, 380), deal: () => tone(240, .07, 'triangle', .1, 480),
   tick: i => tone(330 * 2 ** (Math.min(i, 24) / 12), .12, 'triangle', .16), charm: i => { tone(495 * 2 ** (Math.min(i, 24) / 12), .18, 'sine', .16); },
+  door: () => { tone(90, .3, 'sawtooth', .1, 45); tone(60, .5, 'sine', .25, 30, .3); }, burn: () => tone(700, .5, 'sawtooth', .05, 90),
   slam: big => { tone(150, .35, 'sawtooth', .16, 36); tone(70, .5, 'sine', big ? .5 : .3, 28); }, ward: () => tone(300, .25, 'sine', .14, 620), hurt: () => { tone(190, .3, 'square', .1, 50); },
   win: () => [392, 494, 587, 784].forEach((f, i) => tone(f, .3, 'triangle', .13, f, i * .09)), lose: () => [294, 247, 196, 98].forEach((f, i) => tone(f, .6, 'sine', .18, f * .97, i * .25)), coin: () => { tone(880, .08, 'square', .05); tone(1320, .16, 'square', .05, 1320, .07); },
 };
@@ -67,7 +68,7 @@ function topbar() {
   }).join('');
   const row = G.pos ? G.pos.r + 1 : 0;
   return `<header class="top"><div class="place">${ACTS[G.act].n}<small>Deck ${G.act + 1} of 3, room ${row} of 8${G.depth ? `, depth ${G.depth}` : ''}</small></div>
-    <div class="num"><small>HP</small><span id="hp">${G.hp}</span>/${G.maxHp}</div><div class="num"><small>Gold</small>${G.gold}</div>
+    <div class="num"><small>HP</small><span id="hp">${G.hp}</span>/${G.maxHp}</div><div class="num"><small>Gold</small><span id="gold">${G.gold}</span></div>
     <div class="charms">${slots}</div><button class="btn" data-a="deck">Deck ${G.deck.length}</button><button class="btn" data-a="hands">Hands</button><button class="btn" data-a="menu">Menu</button></header>`;
 }
 const page = (title, body, story = '') => `${topbar()}<main class="page"><h2>${title}</h2>${story ? `<p class="story">${story}</p>` : ''}${body}</main>`;
@@ -80,13 +81,20 @@ const SCREENS = {
       const open = meta.unlocked.includes(k);
       return `<button class="runner ${menu.runner === k ? 'on' : ''}" aria-pressed="${menu.runner === k}" data-a="runner" data-v="${k}" ${open ? '' : 'disabled'}><strong>${r.n}</strong> ${r.hp} HP<span>${open ? r.d : 'Locked. ' + r.unlock + '.'}</span></button>`;
     }).join('');
-    return `<main class="page title"><div><h1>Fathom House</h1><p class="story" style="margin-top:24px">The liner sank mid-hand. The House never closed. Play poker for your life, three decks down.</p>
-      <p class="dim" style="margin-top:18px">${meta.runs ? `${meta.runs} runs, ${meta.wins} won, best hand ${meta.best} damage` : ''}</p></div>
-      <div class="right">${run?.v === 1 ? '<button class="btn go" data-a="resume">Continue your run</button>' : ''}${cards}
+    return `<main class="page title"><div><h1 aria-label="Fathom House">${['Fathom', 'House'].map((w, i) => `<span aria-hidden="true">${[...w].map((c, j) => `<i style="--i:${i * 6 + j}">${c}</i>`).join('')}</span>`).join(' ')}</h1><p class="story" style="margin-top:24px">The liner sank mid-hand. The House never closed. Play poker for your life, three decks down.</p>
+      <canvas class="portrait" data-kind="fathom" aria-hidden="true"></canvas>
+      <p class="dim" style="margin-top:18px">${meta.runs ? `${meta.runs} run${meta.runs === 1 ? '' : 's'}, ${meta.wins} won, best hand ${meta.best} damage. ${meta.endings.length} of 3 endings found.` : ''}</p></div>
+      <div class="right">${run?.v === 2 ? '<button class="btn go" data-a="resume">Continue your run</button>' : ''}${cards}
       ${meta.maxDepth ? `<div class="depth"><button class="btn" data-a="depth" data-v="-1" aria-label="Shallower">−</button><div><strong>Depth ${menu.depth}</strong><br><small class="dim">Foes have ${menu.depth * 12}% more HP and hit ${menu.depth * 7}% harder</small></div><button class="btn" data-a="depth" data-v="1" aria-label="Deeper">+</button></div>` : ''}
-      <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><button class="btn" data-a="help">How to play</button></div></main>`;
+      <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><div class="row small"><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button>${calm.matches ? '' : '<button class="btn" data-a="intro">Watch intro</button>'}<button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button></div></div></main>`;
   },
-  boon: () => page('Something in your coat pocket', `<div class="row">${G.boons.map(k => offerCharm(k, 'boon', k)).join('')}</div>`, 'You wake at the top of the grand stair with seawater in your lungs and one of these in your hand. Which was it?'),
+  scene() {
+    const { id, said } = G.scene, S = STORY.SCENES[id], lines = said === false ? S.lines(G).map(l => l[G.runner] || l) : [S.choices[said].say];
+    return `${topbar()}<main class="page scene"><canvas class="portrait" data-kind="${S.who}" aria-hidden="true"></canvas><div class="words"><p class="who">${STORY.CAST[S.who]}</p><h2>${S.title}</h2>
+      ${lines.map((l, i) => `<p class="story line" style="--n:${i}">${l}</p>`).join('')}
+      <div class="opts" style="--n:${lines.length}">${said === false ? S.choices.map((o, i) => { const can = E.canDo(G, i); return `<button class="btn" data-a="decide" data-v="${i}" ${can ? '' : 'disabled'}>${o.t}<small>${can ? o.d : o.locked}</small></button>`; }).join('') : '<button class="btn go" data-a="moveon">Go on</button>'}</div></div></main>`;
+  },
+  boon: () => page('Something in your coat pocket', `<div class="row">${G.boons.map(k => offerCharm(k, 'boon', k)).join('')}</div>`, 'Your fingers close on something in the lining. You had it with you the night the ship went down. Which was it?'),
   map() {
     const open = E.available(G), at = (r, c) => [(r + .5) / 8 * 100, r === 7 ? 50 : (c + .5) / 4 * 100];
     let lines = '', nodes = '';
@@ -94,20 +102,20 @@ const SCREENS = {
       if (!n) return;
       const [x, y] = at(r, c), can = open.some(o => o.r === r && o.c === c), done = G.path[r] === c;
       n.next.forEach(t => { const [X, Y] = at(r + 1, t); lines += `<line class="${done && G.path[r + 1] === t ? 'done' : ''}" x1="${x}" y1="${y}" x2="${X}" y2="${Y}"/>`; });
-      nodes += `<button class="node ${n.t} ${can ? 'open' : ''} ${done ? 'done' : ''}" style="left:${x}%;top:${y}%" data-a="go" data-v="${r},${c}" title="${NODE[n.t][1]}" aria-label="Room ${r + 1}: ${NODE[n.t][1]}" ${can ? '' : 'disabled'}>${NODE[n.t][0]}</button>`;
+      nodes += `<button class="node ${n.t} ${can ? 'open' : ''} ${done ? 'done' : ''}" style="--i:${r};left:${x}%;top:${y}%" data-a="go" data-v="${r},${c}" title="${NODE[n.t][1]}" aria-label="Room ${r + 1}: ${NODE[n.t][1]}" ${can ? '' : 'disabled'}>${NODE[n.t][0]}</button>`;
     }));
     return page(ACTS[G.act].n, `<div class="mapwrap"><div class="map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}</div></div>
-      <div class="legend">${Object.values(NODE).map(([g, t]) => `<span><i>${g}</i>${t}</span>`).join('')}</div>`, G.pos ? '' : ACTS[G.act].intro);
+      <div class="legend">${Object.values(NODE).map(([g, t]) => `<span><i>${g}</i>${t}</span>`).join('')}</div>${G.truths.length ? `<p class="truths">You remember: ${G.truths.map(k => STORY.TRUTHS[k]).join(', ')}. ${G.truths.length < 3 ? '' : 'The House will have to deal with all of them.'}</p>` : ''}`, G.pos ? '' : ACTS[G.act].intro);
   },
   fight() {
     const B = G.fight;
     const foes = B.enemies.map((e, i) => {
       const F = FOES[e.k], m = E.intent(e), hit = E.hitOf(G, e), big = B.type === 'boss' || F.rule === 'small' || e.k === 'pit';
-      const chips = [m.atk && `<span class="atk">${hit}${m.x ? ` × ${m.x}` : ''}</span>`, m.ward && `<span>Ward ${m.ward}</span>`, m.rage && `<span>Rage +${m.rage}</span>`, m.mute && '<span>Mutes a suit</span>', m.chill && `<span>Chills ${m.chill}</span>`, m.snag && '<span>−1 discard</span>', m.junk && `<span>${m.junk} barnacle${m.junk > 1 ? 's' : ''}</span>`].filter(Boolean).join('');
-      return `<button class="foe ${big ? 'boss' : ''} ${i === B.target ? 'target' : ''} ${e.hp <= 0 ? 'dead' : ''}" data-a="target" data-v="${i}" ${e.hp <= 0 ? 'disabled' : ''} aria-label="Target ${F.n}, ${e.hp} HP, plans ${m.n}${hit ? ` for ${hit}${m.x ? ` times ${m.x}` : ''}` : ''}">
-        <div class="intent"><small>${m.n}</small>${chips}</div><svg viewBox="0 0 200 200" aria-hidden="true">${ART[e.k]}</svg><div class="name">${F.n}</div>${F.rule ? `<div class="rule">${E.RULES[F.rule]}${F.rule === 'most' && B.marked ? ` (${HANDS[B.marked].n})` : ''}</div>` : ''}
+      const loot = [e.ate.length && `${e.ate.length} eaten`, e.loot && `${e.loot} gold taken`].filter(Boolean).join(', '), chips = [m.atk && `<span class="atk">${hit}${m.x ? ` × ${m.x}` : ''}</span>`, m.ward && `<span>Ward ${m.ward}</span>`, m.rage && `<span>Rage +${m.rage}</span>`, m.mute && '<span>Mutes a suit</span>', m.chill && `<span>Chills ${m.chill}</span>`, m.snag && '<span>−1 discard</span>', m.junk && `<span>${m.junk} barnacle${m.junk > 1 ? 's' : ''}</span>`].filter(Boolean).join('');
+      return `<button class="foe ${big ? 'boss' : ''} ${i === B.target ? 'target' : ''} ${e.hp <= 0 ? 'dead' : ''}" data-a="target" data-v="${i}" ${e.hp <= 0 ? 'disabled' : ''} title="${STORY.LORE[e.k]}" aria-label="Target ${F.n}, ${e.hp} HP, plans ${m.n}${hit ? ` for ${hit}${m.x ? ` times ${m.x}` : ''}` : ''}">
+        <div class="intent"><small>${m.n}</small>${chips}</div><canvas data-kind="${e.k}" aria-hidden="true"></canvas><div class="name">${F.n}</div>${F.rule || F.trait ? `<div class="rule">${E.RULES[F.rule] || E.TRAITS[F.trait]}${F.rule === 'most' && B.marked ? ` (${HANDS[B.marked].n})` : ''}</div>` : ''}
         <div class="bar"><i class="ghost" style="width:${pct(e.hp, e.maxHp)}%"></i><i class="fill" style="width:${pct(e.hp, e.maxHp)}%"></i><span>${e.hp} / ${e.maxHp}</span></div>
-        <div class="status">${e.ward ? `<span class="w">Ward ${e.ward}</span>` : ''}${e.burn ? `<span class="f">Burn ${e.burn}</span>` : ''}${e.rage ? `<span class="r">Rage ${e.rage}</span>` : ''}</div></button>`;
+        <div class="status">${e.ward ? `<span class="w">Ward ${e.ward}</span>` : ''}${e.burn ? `<span class="f">Burn ${e.burn}</span>` : ''}${e.rage ? `<span class="r">Rage ${e.rage}</span>` : ''}${loot ? `<span>${loot}</span>` : ''}</div></button>`;
     }).join('');
     const order = B.hand.map(id => E.cardOf(G, id)).sort((a, b) => meta.sort === 'rank' ? b.r - a.r || a.s.localeCompare(b.s) : 'SCHDX'.indexOf(a.s) - 'SCHDX'.indexOf(b.s) || b.r - a.r);
     let fresh = 0;
@@ -139,7 +147,7 @@ const SCREENS = {
     'The bed is made. The porthole shows stars, which it should not. For once, nothing asks you to bet.'),
   event() {
     const V = EVENTS[G.event.i];
-    return page(V.n, G.event.result ? `<p class="story"><strong>${G.event.result}</strong></p><div><button class="btn go" data-a="leave">Move on</button></div>`
+    return page(V.n, G.event.result ? `<p class="story result"><strong>${G.event.result}</strong></p><div><button class="btn go" data-a="leave">Move on</button></div>`
       : `<div class="opts">${V.o.map((o, i) => `<button class="btn" data-a="choose" data-v="${i}" ${o.c && !o.c(G) ? 'disabled' : ''}>${o.t}<small>${o.d}</small></button>`).join('')}</div>`, V.t);
   },
   pick() {
@@ -148,9 +156,11 @@ const SCREENS = {
   },
   over() {
     const S = G.stats;
-    return page(G.won ? 'You stand up from the table' : 'The House wins', `${news.map(n => `<p><strong>${n}</strong></p>`).join('')}<dl class="stats"><dt>Reached</dt><dd>${ACTS[G.act].n}</dd><dt>Rooms</dt><dd>${S.floors}</dd><dt>Slain</dt><dd>${S.kills}</dd><dt>Best hand</dt><dd>${S.best} damage${S.bestHand ? ` with a ${HANDS[S.bestHand].n}` : ''}</dd></dl>
-      <div class="row"><button class="btn go" data-a="again">Play again</button><button class="btn" data-a="quit">Title</button></div>`,
-      G.won ? 'The dealer turns over the last card. It is blank. Far above, for the first time in ninety years, the ship\'s horn sounds. You take the stairs two at a time and do not look at the portraits.' : `${FOES[G.killer].n} collects what you owed. The water closes, the lamps come up, and somewhere above, a chair scrapes back. You wake at the top of the grand stair.`);
+    const end = G.won && STORY.ENDINGS[G.ending];
+    const who = end ? { walk: 'ada', sit: 'fathom', fold: 'widow' }[G.ending] : G.killer;
+    return page(end ? end.n : 'The House wins', `<canvas class="portrait" data-kind="${who}" aria-hidden="true"></canvas>${news.map(n => `<p><strong>${n}</strong></p>`).join('')}<dl class="stats"><dt>Reached</dt><dd>${ACTS[G.act].n}</dd><dt>Rooms</dt><dd>${S.floors}</dd><dt>Slain</dt><dd>${S.kills}</dd><dt>Best hand</dt><dd>${S.best} damage${S.bestHand ? ` with a ${HANDS[S.bestHand].n}` : ''}</dd><dt>Remembered</dt><dd>${G.truths.map(k => STORY.TRUTHS[k]).join(', ') || 'Nobody'}</dd><dt>Endings found</dt><dd>${meta.endings.length} of 3</dd></dl>
+      <div class="row"><button class="btn go" data-a="again">${G.won ? 'Play again' : 'Wake up'}</button><button class="btn" data-a="quit">Title</button></div>`,
+      end ? end.t : `${FOES[G.killer].n} collects what you owed. ${STORY.LOSS[S.floors % 3]}`);
   },
 };
 const sorted = d => [...d].sort((a, b) => 'SCHD'.indexOf(a.s) - 'SCHD'.indexOf(b.s) || b.r - a.r);
@@ -159,21 +169,39 @@ function render() {
   const f = document.activeElement?.dataset, key = f?.a && `[data-a="${f.a}"][data-v="${f.v}"]`;
   const screen = G ? G.screen : 'title';
   if (screen !== 'fight') { shownHand.clear(); sel.clear(); }
-  if (app.dataset.screen !== screen) scrollTo(0, 0);
+  const fresh = app.dataset.screen !== screen;
+  if (fresh) scrollTo(0, 0);
+  app.classList.toggle('enter', fresh);
   app.dataset.screen = screen;
   app.innerHTML = SCREENS[screen]();
   if (screen === 'fight') sync();
-  if (calm.matches) paint(0);
+  app.querySelectorAll('.offer, .opts .btn, .runner, .foe, .stats dd, .grid .card').forEach((el, i) => el.style.setProperty('--i', i));
+  document.body.classList.toggle('low', screen === 'fight' && G.hp <= G.maxHp / 4);
+  changes(screen);
+  if (calm.matches) paint();
   if (key) app.querySelector(key)?.focus({ preventScroll: true });
+}
+// Gold and HP changes made by rewards, shops and events. Fights animate their own.
+let shown = null, point = { x: innerWidth / 2, y: innerHeight / 2 };
+function changes(screen) {
+  const was = shown; shown = G && { G, gold: G.gold, hp: G.hp, screen };
+  if (!was || was.G !== G || calm.matches) return;
+  if (G.gold > was.gold) { coins(was.screen === 'fight' ? mid($('main h2') || app) : point, $('#gold'), G.gold - was.gold); countUp($('#gold'), was.gold, G.gold); }
+  if (screen !== 'fight' && was.screen !== 'fight' && G.hp !== was.hp) {
+    const up = G.hp > was.hp; float($('#hp'), (up ? '+' : '−') + Math.abs(G.hp - was.hp) + ' HP', up ? 'heal' : 'bad');
+    if (up) burst($('#hp'), 'heart', 10, 60); else { flash('red'); kick(app, 'quake'); }
+  }
+  if (screen === 'over' && G.won && was.screen !== 'over') fanfare();
 }
 // Selection changes only touch classes and numbers, so nothing re-animates.
 function sync() {
   const B = G.fight, ids = [...sel], c = ids.length ? E.score(G, ids.map(i => E.cardOf(G, i))) : null;
+  const hits = c ? E.forecast(G, c.atk) : [];
   app.querySelectorAll('.hand .card').forEach(el => el.classList.toggle('sel', sel.has(+el.dataset.id)));
   app.querySelectorAll('.foe').forEach((el, i) => {
     el.classList.toggle('target', i === B.target);
-    const e = B.enemies[i];
-    el.querySelector('.fill').style.width = pct(e.hp - (c && i === B.target ? Math.max(0, c.atk - e.ward) : 0), e.maxHp) + '%';
+    const e = B.enemies[i], h = hits.find(h => h.i === i);
+    el.querySelector('.fill').style.width = pct(e.hp - (h?.dmg || 0), e.maxHp) + '%';
   });
   $('#type').innerHTML = c ? `${HANDS[c.type].n} <small>level ${G.levels[c.type]}${c.halved ? ', halved' : ''}${c.burn ? `, burn ${c.burn}` : ''}${c.heal ? `, heal ${c.heal}` : ''}</small>` : '<small>Pick up to 5 cards</small>';
   tally(c ? { black: c.black, red: c.red, mult: c.steps.at(-1).mult } : { black: 0, red: 0, mult: 0 }, c?.atk || 0, c?.def || 0);
@@ -197,6 +225,34 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 const setBusy = b => { busy = b; document.body.classList.toggle('busy', b); };
 const cardEl = id => app.querySelector(`.hand [data-id="${id}"]`), foeEl = i => app.querySelectorAll('.foe')[i];
 
+function hurtMe(n) { float($('.me'), `−${n}`, 'bad'); slash($('.me'), 2, 'red'); flash('red'); kick(app, 'quake'); sfx.hurt(); }
+function setBar(i, hp) { const el = foeEl(i), max = G.fight.enemies[i].maxHp; el.querySelectorAll('.bar i').forEach(b => { b.style.width = pct(hp, max) + '%'; }); el.querySelector('.bar span').textContent = `${hp} / ${max}`; }
+function fell(i) { pose(i, 'dead'); foeEl(i).classList.add('dead'); burst(foeEl(i), 'bubble', 26, 150); }
+// A foe's line, beside it. Reading time does not shrink with animation speed.
+function say(text, el) {
+  document.querySelector('.speech')?.remove();
+  const d = document.createElement('div'), r = el.getBoundingClientRect(); d.className = 'speech'; d.setAttribute('role', 'status'); d.textContent = text;
+  if (innerWidth > 720) { d.style.left = Math.min(r.right - 24, innerWidth - 330) + 'px'; d.style.top = r.top + 46 + 'px'; }
+  document.body.append(d); setTimeout(() => d.remove(), 3600);
+}
+
+/* ---------- the cast on stage ---------- */
+let poses = [], posesFor = null;
+function pose(i, what) { if (posesFor !== G.fight) { poses = []; posesFor = G.fight; } (poses[i] ??= {})[what] = performance.now(); }
+function drawCast(now) {
+  const T = calm.matches ? 1.3 : now / 1000, since = t => t ? (now - t) * meta.speed / 1000 : 99;
+  app.querySelectorAll('.foe canvas, .portrait').forEach((v, i) => {
+    if (!v.sized) { const w = Math.round(v.clientWidth * Math.min(2, devicePixelRatio)); if (!w) return; v.width = w; v.height = Math.round(w * Creatures.HT / Creatures.W); v.sized = true; }
+    if (v.className === 'portrait') return Creatures.draw(v.getContext('2d'), v.dataset.kind, T, G?.act || 0);
+    const e = G.fight.enemies[i], p = posesFor === G.fight && poses[i] || {}, a = since(p.atk), h = since(p.hit), dead = v.parentElement.classList.contains('dead');
+    if (dead && v.gone) return;
+    const D = dead ? Math.min(1, calm.matches || !p.dead ? 1 : since(p.dead) / .95) : 0;
+    v.gone = D === 1;
+    Creatures.draw(v.getContext('2d'), v.dataset.kind, T, G.act, { D, H: calm.matches ? 0 : Math.max(0, 1 - h / .32), R: +(e.rage >= 10 || (FOES[e.k].moves2 && e.hp <= e.maxHp / 2)),
+      A: calm.matches || a > .8 ? 0 : a < .24 ? -Math.sin(a / .24 * Math.PI / 2) : a < .33 ? -1 + (a - .24) / .09 * 2 : 1 - (a - .33) / .47 });
+  });
+}
+
 async function playHand() {
   const ids = [...sel], hpWas = G.fight.enemies.map(e => e.hp), r = E.play(G, ids);
   if (!r) return;
@@ -204,12 +260,13 @@ async function playHand() {
   const S = r.score, els = ids.map(cardEl);
   els.forEach(e => { e.classList.remove('sel', 'deal'); e.classList.add('up'); });
   $('#type').textContent = HANDS[S.type].n;
+  if (['straight', 'full', 'flush', 'quads', 'sflush', 'five'].includes(S.type)) banner(HANDS[S.type].n);
   let prev = { black: 0, red: 0, mult: 0 }, i = 0;
   for (const st of S.steps) {
     tally(st, '', '');
     const gain = nice(st.black + st.red - prev.black - prev.red), more = nice(st.mult - prev.mult), said = [gain && `+${gain}`, more && `${more > 0 ? '+' : ''}${more} Mult`].filter(Boolean).join(', ');
     if (st.id) { const el = cardEl(st.id); els.forEach(e => e.classList.remove('hit')); el.classList.add('hit'); float(el, st.muted ? 'Muted' : said); sfx.tick(i++); }
-    else if (st.charm) { const el = app.querySelector(`[data-charm="${st.charm}"]`); kick(el, 'pop'); float(el, said || 'Mult'); sfx.charm(i++); }
+    else if (st.charm) { const el = app.querySelector(`[data-charm="${st.charm}"]`); kick(el, 'pop'); float(el, said || 'Mult'); burst(el, 'spark', 8, 50); sfx.charm(i++); }
     else if (st.rule) { toast('Halved by the house rules'); sfx.hurt(); }
     prev = st;
     await wait(st.id ? 190 : 280);
@@ -217,19 +274,26 @@ async function playHand() {
   els.forEach(e => e.classList.remove('hit'));
   tally(prev, S.atk, S.def);
   await wait(180);
-  if (S.def) { float($('#ward'), `+${S.def} Ward`, 'ward'); $('#ward').textContent = +$('#ward').textContent + S.def; sfx.ward(); }
-  if (S.heal) { $('#hp').textContent = G.hp; $('#hptext').textContent = `${G.hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(G.hp, G.maxHp) + '%'; }
+  const struck = foeEl(r.hits[0]?.i ?? G.fight.target);
+  S.played.forEach((c, n) => { if (S.scoring.includes(c)) launch(els[n], E.isBlack(c) ? struck : $('.me'), n * 45); });
+  if (!calm.matches) await wait(380);
+  if (S.burn) burst(struck, 'ember', 12, 80);
+  if (S.def) { float($('.me'), `+${S.def} Ward`, 'ward'); $('#ward').textContent = +$('#ward').textContent + S.def; kick($('.me'), 'guard'); sfx.ward(); }
+  if (S.heal) { burst($('.me'), 'heart', S.heal * 3, 60); $('#hp').textContent = G.hp; $('#hptext').textContent = `${G.hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(G.hp, G.maxHp) + '%'; }
   if (S.gold) { toast(`+${S.gold} gold`); sfx.coin(); }
   for (const h of r.hits) {
     const el = foeEl(h.i), e = G.fight.enemies[h.i], hp = hpWas[h.i] - h.dmg;
-    float(el, h.dmg || 'Blocked', 'big'); kick(el, 'hurt'); if (h.dmg > e.maxHp * .3) kick(app, 'quake'); sfx.slam(h.dead);
-    el.querySelectorAll('.bar i').forEach(b => { b.style.width = pct(hp, e.maxHp) + '%'; }); el.querySelector('.bar span').textContent = `${hp} / ${e.maxHp}`;
-    if (h.dead) el.classList.add('dead');
+    float(el, h.dmg || 'Blocked', 'big'); if (h.dmg) pose(h.i, 'hit'); if (h.dmg) slash(el, 1 + Math.min(3, Math.floor(h.dmg / e.maxHp * 5))); if (h.dmg > e.maxHp * .3) kick(app, 'quake'); sfx.slam(h.dead);
+    setBar(h.i, hp);
+    const bark = STORY.BARKS[e.k];
+    if (h.dead) { fell(h.i); if (bark?.end) { say(bark.end, el); await wait(1500); } }
+    else if (FOES[e.k].moves2 && hpWas[h.i] > e.maxHp / 2 && hp <= e.maxHp / 2) { say(bark.half, el); pose(h.i, 'atk'); burst(el, 'ember', 30, 170); flash('red'); sfx.door(); await wait(700); }
     await wait(260);
   }
+  if (r.stung) { hurtMe(r.stung); $('#hp').textContent = G.hp; $('#hptext').textContent = `${G.hp} / ${G.maxHp} HP`; await wait(200); }
   if (r.shattered.length) toast('Glass card shattered');
   els.forEach(e => { e.classList.remove('up'); e.classList.add('gone'); });
-  await wait(r.won ? 700 : 260);
+  await wait(r.won ? 950 : 260);
   if (r.won) G.screen === 'over' || sfx.win();
   setBusy(false); render();
 }
@@ -247,22 +311,27 @@ async function endTurn() {
     if (L.tide) { toast('The tide rises. Every foe gains Rage.'); continue; }
     const el = foeEl(L.i);
     if (L.burn) {
-      foeHp[L.i] -= L.burn; const max = G.fight.enemies[L.i].maxHp;
-      float(el, `Burn ${L.burn}`); kick(el, 'hurt'); el.querySelectorAll('.bar i').forEach(b => { b.style.width = pct(foeHp[L.i], max) + '%'; }); el.querySelector('.bar span').textContent = `${foeHp[L.i]} / ${max}`; tone(140, .2, 'sawtooth', .07, 60);
-      if (L.dead) el.classList.add('dead');
+      foeHp[L.i] -= L.burn;
+      float(el, `Burn ${L.burn}`); pose(L.i, 'hit'); setBar(L.i, foeHp[L.i]); tone(140, .2, 'sawtooth', .07, 60); burst(el, 'ember', 14, 90);
+      if (L.dead) { fell(L.i); const end = STORY.BARKS[G.fight.enemies[L.i].k]?.end; if (end) { say(end, el); await wait(1500); } }
       await wait(380); continue;
     }
-    float(el, L.name); kick(el, 'lunge'); await wait(240);
+    float(el, L.name); pose(L.i, 'atk'); await wait(300);
     for (const h of L.hits) {
       hp = Math.max(0, hp - h.dmg); ward -= h.blocked;
       $('#ward').textContent = ward; $('#hp').textContent = hp; $('#hptext').textContent = `${hp} / ${G.maxHp} HP`; $('#hpbar').style.width = pct(hp, G.maxHp) + '%';
-      if (h.dmg) { float($('.me'), `−${h.dmg}`, 'bad'); kick(app, 'quake'); sfx.hurt(); } else { float($('.me'), 'Blocked', 'ward'); sfx.ward(); }
+      if (h.dmg) hurtMe(h.dmg); else { float($('.me'), 'Blocked', 'ward'); kick($('.me'), 'guard'); sfx.ward(); }
       await wait(230);
+      if (h !== L.hits.at(-1)) { pose(L.i, 'atk'); poses[L.i].atk -= 150 / meta.speed; }
     }
+    if (L.healed) { foeHp[L.i] += L.healed; setBar(L.i, foeHp[L.i]); float(el, `+${L.healed} HP`, 'heal'); burst(el, 'heart', 12, 80); await wait(200); }
+    for (const s of L.served || []) if (s.back) { foeHp[s.i] += s.back; setBar(s.i, foeHp[s.i]); float(foeEl(s.i), `+${s.back} HP`, 'heal'); burst(foeEl(s.i), 'heart', 12, 80); }
+    if (L.stole) toast(`${FOES[G.fight.enemies[L.i].k].n} stole ${L.stole} gold`);
+    if (L.ate) { const c = cardEl(L.ate); if (c) { launch(c, el, 0); sfx.burn(); } toast('It ate one of your cards'); await wait(350); }
     if (L.cork) { hp = G.hp; toast('The Cork Heart drags you back to the surface'); sfx.win(); }
     await wait(260);
   }
-  if (G.screen === 'reward') sfx.win(); else if (G.screen === 'over') { await wait(500); sfx.lose(); }
+  if (G.screen === 'reward') sfx.win(); else if (G.screen === 'over') { await wait(400); sfx.lose(); await flood(render); return setBusy(false); }
   setBusy(false); render();
   if (G.screen === 'fight' && G.fight.mute) toast(`${SUIT[G.fight.mute]} are muted this turn`);
 }
@@ -272,7 +341,7 @@ function commit() {
   if (G.screen === 'over') {
     if (!G.logged) {
       G.logged = true; news = [];
-      meta.runs++; if (G.won) { meta.wins++; if (G.depth === meta.maxDepth && meta.maxDepth < 8) { meta.maxDepth++; news.push(`Depth ${meta.maxDepth} unlocked. Pick it on the title screen.`); } }
+      meta.runs++; if (!G.won) meta.killer = FOES[G.killer].n; if (G.won) { meta.wins++; if (!meta.endings.includes(G.ending)) { meta.endings.push(G.ending); news.push(`Ending found: ${STORY.ENDINGS[G.ending].n}.`); } if (G.depth === meta.maxDepth && meta.maxDepth < 8) { meta.maxDepth++; news.push(`Depth ${meta.maxDepth} unlocked. Pick it on the title screen.`); } }
       if (G.stats.best > meta.best) { if (meta.best) news.push('New record hand.'); meta.best = G.stats.best; }
       saveMeta();
     }
@@ -288,35 +357,97 @@ function commit() {
 function show(html) { dlg.innerHTML = html + '<div class="row"><button class="btn go" data-a="close">Close</button></div>'; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
 const HELP = `<h2>How to play</h2><ul>
   <li>Pick up to 5 cards and play them as a poker hand. Better hands have more chips and Mult.</li>
-  <li><strong>Black cards strike.</strong> Their chips × Mult is damage. ♠ give 3 extra chips. ♣ add 2 Burn, which hurts at the start of the foe's turn.</li>
+  <li><strong>Black cards strike.</strong> Their chips × Mult is damage. ♠ give 3 extra chips. ♣ add 3 Burn × Mult, which hurts at the start of the foe's turn and then halves.</li>
   <li><strong>Red cards guard.</strong> Their chips × Mult is Ward, which blocks this turn's attacks. ♦ give 3 extra chips. ♥ heal 1 each.</li>
-  <li>Above each foe is what it will do when you end your turn. Click a foe to target it. Extra damage spills onto the next one.</li>
+  <li>Above each foe is what it will do when you end your turn. Below it, in gold, is its trait: the rule that makes it dangerous. Click a foe to target it. Extra damage spills onto the next one.</li>
   <li>You get 2 hands and 2 discards a turn. Cards you keep stay in your hand, so you can build toward something.</li>
   <li>The Ace is high or low: A 7 8 9 10 is a Straight. From turn 7, the tide rises and foes hit harder every turn.</li>
-  <li>Charms change the rules. Charts level up a hand type. Small decks draw their best cards more often.</li></ul>
+  <li>Charms change the rules. Charts level up a hand type. Small decks draw their best cards more often.</li>
+  <li>The people you meet remember what you choose, and so does the House. There are three endings.</li></ul>
   <p class="dim">Keys: 1 to 9 pick cards, Enter plays, D discards, E ends the turn, S sorts.</p>`;
 
-const begin = () => { G = E.newRun(menu.runner, menu.depth); news = []; commit(); render(); if (!meta.helped) { meta.helped = true; saveMeta(); show(HELP); } };
-const act = (fn, snd = 'tap') => { const ok = fn(); if (ok !== false) sfx[snd]?.(); commit(); render(); };
+const descend = go => curtain(ACTS[G.act + 1].n, `Deck ${G.act + 2} of 3`, go);
+const begin = async () => { await curtain(ACTS[0].n, 'Deck 1 of 3', () => { G = E.newRun(menu.runner, menu.depth, Date.now() | 0, { runs: meta.runs, wins: meta.wins, killer: meta.killer || '', fold: meta.endings.includes('fold') }); news = []; commit(); render(); }); if (!meta.helped) { meta.helped = true; saveMeta(); show(HELP); } };
+const act = (fn, snd = 'tap') => { const ok = fn(); if (ok !== false) sfx[snd]?.(); commit(); render(); return ok; };
+// Runs the action, then flies what you clicked into the place that now holds it.
+const DEST = { items: '[data-a=deck]', cards: '[data-a=deck]', charts: '[data-a=hands]' };
+function collect(el, kind, fn) {
+  const g = ghost(el), rare = el.classList.contains('r2');
+  if (act(fn, 'coin') === false) return g?.remove();
+  const to = kind === 'charms' ? [...app.querySelectorAll('.charm:not(.empty)')].at(-1) : app.querySelector(DEST[kind]);
+  deliver(g, to); if (rare) flash('gold');
+}
+function pickOne(id, el) {
+  const mode = G.pick.mode, c = G.deck.find(c => c.id === id), g = ghost(el);
+  if (act(() => E.pickCard(G, id), mode === 'remove' ? 'burn' : 'deal') === false) return g?.remove();
+  if (!g) return;
+  if (mode === 'remove') return burnUp(g);
+  if (mode === 'etch') { const t = document.createElement('div'); t.innerHTML = card(c); g.className = t.firstChild.className + ' carried'; g.innerHTML = t.firstChild.innerHTML; burst(g, 'spark', 22, 110); }
+  deliver(g, app.querySelector('[data-a=deck]'));
+}
+/* ---------- progress key ---------- */
+let pending = null;
+async function keyDialog() {
+  const key = await Key.make({ meta, run: load('fathom.run') });
+  show(`<h2>Progress key</h2><p>This key holds your unlocks, records and current run. Keep it somewhere safe, or paste it into the game on another device. It is a snapshot, so copy a new one after you play more.</p>
+    <textarea id="mykey" readonly rows="4" aria-label="Your progress key">${key}</textarea><div class="row"><button class="btn go" data-a="copykey">Copy key</button></div>
+    <h3>Have a key?</h3><textarea id="inkey" rows="3" aria-label="Paste a progress key" placeholder="Paste it here" spellcheck="false"></textarea><div class="row"><button class="btn" data-a="readkey">Check this key</button></div><p id="keymsg" role="status"></p>`);
+}
+async function copyKey() {
+  const box = $('#mykey'); box.select();
+  try { await navigator.clipboard.writeText(box.value); $('[data-a=copykey]').textContent = 'Copied'; } catch { $('#keymsg').textContent = 'Could not copy automatically. The key is selected, so press Ctrl+C.'; }
+}
+async function readKey() {
+  const say = $('#keymsg'); pending = null;
+  try {
+    const save = await Key.read($('#inkey').value);
+    if (save.run) { // must be drawable before it is allowed to replace anything
+      const mine = G; G = save.run;
+      try { if (G.screen === 'title' || !Object.hasOwn(SCREENS, G.screen)) throw new Error('bad screen'); SCREENS[G.screen](); if (G.fight) E.incoming(G); } finally { G = mine; }
+    }
+    pending = save;
+    const m = Key.merge(meta, save.meta, Object.keys(RUNNERS));
+    say.innerHTML = `This key works. You will have ${m.wins} wins, ${m.unlocked.length} of 3 characters and depth ${m.maxDepth}. ${save.run ? `It holds a run in ${ACTS[save.run.act].n} with ${save.run.hp} HP${load('fathom.run') ? ', <strong>which replaces the run you have here</strong>' : ''}.` : 'It holds no run, so any run you have here stays.'} <button class="btn go" data-a="loadkey">Load it</button>`;
+  } catch { say.textContent = 'That key does not work. Check that you pasted all of it.'; }
+}
+function loadKey() {
+  if (!pending) return;
+  Object.assign(meta, Key.merge(meta, pending.meta, Object.keys(RUNNERS))); saveMeta();
+  if (pending.run) store('fathom.run', pending.run);
+  pending = null; G = null; dlg.close(); render(); toast('Progress loaded'); sfx.win();
+}
 const DO = {
   runner: v => { menu.runner = v; render(); }, depth: v => { menu.depth = Math.max(0, Math.min(meta.maxDepth, menu.depth + +v)); render(); },
   start: begin, again: begin, resume: () => { G = load('fathom.run'); render(); }, quit: () => { G = null; dlg.close(); render(); }, help: () => show(HELP), close: () => dlg.close(),
-  boon: v => act(() => E.takeBoon(G, v), 'coin'),
-  go: v => { news = []; act(() => E.enter(G, ...v.split(',').map(Number)), 'deal'); if (G.screen === 'fight' && G.fight.type === 'boss') toast(ACTS[G.act].boss_line); },
+  intro, key: keyDialog, copykey: copyKey, readkey: readKey, loadkey: loadKey,
+  boon: (v, el) => collect(el, 'charms', () => E.takeBoon(G, v)),
+  go: async (v, el) => {
+    const [r, c] = v.split(',').map(Number), A = ACTS[G.act], enter = () => act(() => E.enter(G, r, c), 'deal');
+    news = [];
+    await walk([...app.querySelectorAll('.node.done')].at(-1), el);
+    const line = k => { const o = STORY.BARKS[k]?.open; return o && (meta.runs && o[1] || o[0]); };
+    if (G.map[r][c].t === 'boss') return curtain(FOES[A.boss[0]].n, line(A.boss[0]), enter);
+    enter();
+    if (G.screen === 'fight') { const i = G.fight.enemies.findIndex(e => line(e.k)); if (i >= 0) say(line(G.fight.enemies[i].k), foeEl(i)); }
+  },
   card: v => { v = +v; if (G.fight.locked.includes(v)) return toast('That card is chilled until next turn'); if (!sel.delete(v)) { if (sel.size >= 5) return toast('Five cards is the most you can play'); sel.add(v); } sfx.tap(); sync(); },
   target: v => { G.fight.target = +v; commit(); sync(); }, play: () => sel.size && playHand(), discard: () => sel.size && tossCards(), end: endTurn,
   sort: () => { meta.sort = meta.sort === 'rank' ? 'suit' : 'rank'; saveMeta(); render(); },
-  take: v => act(() => E.takeReward(G, ...v.split(',')), 'coin'), leave: () => act(() => E.leave(G)), buy: v => act(() => E.buy(G, ...v.split(',')), 'coin'), bheal: () => act(() => E.buyHeal(G), 'ward'), bremove: () => act(() => E.buyRemove(G)),
-  rest: v => act(() => E.rest(G, v), 'ward'), choose: v => act(() => E.choose(G, +v)), pick: v => act(() => E.pickCard(G, +v), 'deal'), cancel: () => act(() => E.pickCancel(G)),
+  take: (v, el) => { const [kind, i] = v.split(','); collect(el, G.reward[kind][i].chart ? 'charts' : kind, () => E.takeReward(G, kind, i)); },
+  leave: () => act(() => E.leave(G)),
+  decide: v => { const id = G.scene.id, go = () => act(() => E.decide(G, +v), id === 'table' ? 'win' : 'tap'); if (STORY.SCENES[id].choices[v].say === '' && id === 'ledger') descend(go); else go(); },
+  moveon: () => { const go = () => act(() => E.moveOn(G)); if (G.scene.id === 'ledger' || G.scene.id === 'lamp') descend(go); else go(); },
+  buy: (v, el) => { const [kind, i] = v.split(','); collect(el, kind, () => E.buy(G, kind, i)); }, bheal: () => act(() => E.buyHeal(G), 'ward'), bremove: () => act(() => E.buyRemove(G)),
+  rest: v => act(() => E.rest(G, v), 'ward'), choose: v => act(() => E.choose(G, +v)), pick: (v, el) => pickOne(+v, el), cancel: () => act(() => E.pickCancel(G)),
   charm: v => { const m = G.charms[v], c = CHARMS[m.k]; show(`<h2>${c.n}</h2><p>${c.d}</p><p class="dim">${E.RARITY[c.r]} charm</p>${G.screen === 'over' ? '' : `<button class="btn" data-a="sell" data-v="${v}">Sell for ${E.sellPrice(m)} gold</button>`}`); },
   sell: v => { dlg.close(); act(() => E.sell(G, +v), 'coin'); },
   deck: () => { const B = G.screen === 'fight' && G.fight; show(`<h2>Your deck</h2><p>${G.deck.length} cards.${B ? ` ${B.draw.length} left to draw. Faded cards are in your hand or already used.` : ''}</p><div class="grid">${sorted(G.deck).map(c => card(c, { cls: B && !B.draw.includes(c.id) ? 'muted' : '' })).join('')}</div>`); },
   hands: () => show(`<h2>Hands</h2><table><tr><th>Hand</th><th>Level</th><th>Chips</th><th>Mult</th><th>Played</th></tr>${Object.entries(HANDS).reverse().map(([k, h]) => `<tr><td>${h.n}</td><td>${G.levels[k]}</td><td>${h.c + h.lc * (G.levels[k] - 1)}</td><td>×${h.m + h.lm * (G.levels[k] - 1)}</td><td>${G.counts[k] || 0}</td></tr>`).join('')}</table>`),
-  menu: () => show(`<h2>Menu</h2><div class="opts"><button class="btn" data-a="speed">Animation speed: ${meta.speed}×</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button><button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="help">How to play</button><button class="btn" data-a="quit">Save and quit to title</button></div>`),
-  motion: () => { meta.calm = !calm.matches; saveMeta(); document.body.classList.toggle('calm', meta.calm); if (!meta.calm) paint(0); DO.menu(); },
+  menu: () => show(`<h2>Menu</h2><div class="opts"><button class="btn" data-a="speed">Animation speed: ${meta.speed}×</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button><button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button><button class="btn" data-a="quit">Save and quit to title</button></div>`),
+  motion: () => { meta.calm = !calm.matches; saveMeta(); document.body.classList.toggle('calm', meta.calm); if (!looping) loop(); if (G) return DO.menu(); render(); intro(); },
   speed: () => { meta.speed = { 1: 2, 2: 4, 4: 1 }[meta.speed]; saveMeta(); DO.menu(); }, mute: () => { meta.quiet = !meta.quiet; if (drone) drone.gain.value = meta.quiet ? 0 : .025; saveMeta(); DO.menu(); },
 };
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || busy) return; wake(); DO[el.dataset.a](el.dataset.v); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled || busy) return; wake(); if (el.closest('#app')) point = mid(el); DO[el.dataset.a](el.dataset.v, el); });
 document.addEventListener('keydown', e => {
   if (busy || dlg.open || G?.screen !== 'fight' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const n = +e.key, k = e.key.toLowerCase();
@@ -325,19 +456,24 @@ document.addEventListener('keydown', e => {
   else if (k === 'd') DO.discard(); else if (k === 'e') DO.end(); else if (k === 's') DO.sort();
 });
 
-/* ---------- the sea ---------- */
-const sea = $('#sea'), cx = sea.getContext('2d'), TINT = [['#0f3a42', '#07171b'], ['#3b2a22', '#0b1413'], ['#1f2f28', '#050b0c']];
-const motes = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 3.5, v: .00012 + Math.random() * .0004, w: Math.random() * 9 }));
-function paint(t) {
-  const W = sea.width = innerWidth, H = sea.height = innerHeight, [a, b] = TINT[G?.act || 0];
-  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  const n = Math.ceil(W / 300); // portholes
-  for (let i = 0; i < n; i++) { const x = (i + .5) * W / n, y = H * .3; cx.lineWidth = 9; cx.strokeStyle = '#ffffff0d'; cx.beginPath(); cx.arc(x, y, 62, 0, 7); cx.stroke(); cx.fillStyle = '#ffffff07'; cx.fill(); }
-  for (let i = 0; i < 4; i++) { const x = W * (.12 + i * .26) + Math.sin(t / 4000 + i) * 50; cx.fillStyle = '#ffffff06'; cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x + 70, 0); cx.lineTo(x - 90, H); cx.lineTo(x - 300, H); cx.fill(); }
-  cx.strokeStyle = '#d6f0ea40'; cx.lineWidth = 1;
-  for (const m of motes) { m.y -= m.v * 4; if (m.y < -.02) m.y = 1.02; cx.beginPath(); cx.arc(m.x * W + Math.sin(t / 900 + m.w) * 9, m.y * H, m.r, 0, 7); cx.stroke(); }
-  if (!calm.matches) requestAnimationFrame(paint);
+/* ---------- one frame ---------- */
+const sea = $('#sea'), cx = sea.getContext('2d', { alpha: false }), DIM = { fight: 0, scene: .3, title: .25, over: .4 };
+let looping = false, cost = 0, odd = false;
+function paint() {
+  if (!innerWidth || !innerHeight) return; // a pane that has not opened yet
+  const now = performance.now();
+  if (sea.width !== innerWidth || sea.height !== innerHeight) { sea.width = innerWidth; sea.height = innerHeight; }
+  Scene.paint(cx, sea.width, sea.height, G?.act || 0, calm.matches ? 4 : now / 1000, DIM[G ? G.screen : 'title'] ?? .42);
+  // On a slow device the cast is redrawn every other frame, which halves the heaviest work.
+  if (cost < 7 || (odd = !odd)) drawCast(now);
+  cost += (performance.now() - now - cost) * .05;
 }
+function loop() { looping = !calm.matches; if (looping) { requestAnimationFrame(loop); paint(); } }
 render();
-addEventListener('resize', () => { if (calm.matches) paint(0); });
-if (!calm.matches) paint(0);
+addEventListener('resize', () => { app.querySelectorAll('canvas').forEach(v => { v.sized = false; }); if (calm.matches) paint(); });
+// A graphics reset or a long sleep wipes stored canvases to black, so rebuild whatever is only painted once.
+const repaint = () => { Scene.reset(); Creatures.reset(); if (calm.matches) paint(); };
+document.addEventListener('contextrestored', repaint, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) repaint(); });
+loop();
+if (!meta.introSeen && !calm.matches) { meta.introSeen = true; saveMeta(); intro(); }
