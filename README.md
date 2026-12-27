@@ -16,7 +16,8 @@
 ## Why
 
 - **Every hand is a decision.** Black cards strike and red cards guard, so the best poker hand is not always the right one.
-- **Nothing is hidden.** Foes show their next move, and the preview uses the same scoring function as the real play.
+- **Nothing is hidden.** Foes show their next move and the rule that makes them dangerous, and the preview uses the same code as the real play.
+- **Somebody remembers.** Three characters, each with their own part in the sinking, and three endings that depend on what you chose to do about it.
 - **Nothing to install.** Plain HTML, CSS and JavaScript. It also runs from a double-clicked file, offline.
 
 ## How it plays
@@ -26,7 +27,8 @@
 | **Fight** | Play up to 5 cards as a poker hand. Chips × Mult becomes damage from black cards and Ward from red ones. |
 | **Explore** | Three decks of branching rooms: fights, elites, shops, rests, events and a boss on each. |
 | **Build** | 31 charms, 6 card marks, levels for every hand type, and a deck you can add to, copy from or thin out. |
-| **Survive** | 18 foes that burn, chill, mute suits and clog your deck. Some halve the hands you lean on. |
+| **Survive** | 18 foes, each with its own rule. The luggage eats your cards, the shark hits harder the richer you are, the jellyfish punishes small hands. |
+| **Remember** | Seven story scenes, eleven events and three endings. Choices cost something now and change the last fight. |
 | **Return** | Three characters, two of them unlockable, and 8 extra depths of difficulty. |
 
 ![The map, with branching paths leading to the boss](docs/images/map.png)
@@ -54,19 +56,21 @@ Open `index.html` in a browser. There is no build step.
 ## Development
 
 ```
-engine.js   Rules and content. No DOM, and the run state is plain JSON.
-ui.js       Screens, input, sound and saving.
-fx.js       Opening, transitions and effects. Never changes the run.
-key.js      Progress keys: makes, checks and merges them. No DOM.
-art.js      Creature art as inline SVG.
-style.css   Styles.
-test.js     Rule checks, plus a bot that plays full runs.
+engine.js     Rules and content. No DOM, and the run state is plain JSON.
+story.js      Every scene, line of dialogue and ending.
+creatures.js  The cast, drawn and animated live on canvas.
+scene.js      The three rooms, painted once and lit every frame.
+ui.js         Screens, input, sound and saving.
+fx.js         Opening, transitions and effects. Never changes the run.
+key.js        Progress keys: makes, checks and merges them. No DOM.
+style.css     Styles.
+test.js       Rule checks, plus a bot that plays full runs.
 ```
 
 With [Node.js](https://nodejs.org) installed:
 
 ```bash
-node test.js        # rule checks, then 60 bot runs in each of four setups
+node test.js        # rule checks, then 60 bot runs in each of four setups, and every ending
 node test.js 500    # more runs, for balance work
 ```
 
