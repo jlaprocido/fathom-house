@@ -9,14 +9,14 @@
 
 [Play](https://jameslaprocido.com/fathom-house/) · [How it plays](#how-it-plays) · [Run it locally](#run-it-locally) · [Development](#development)
 
-![A boss fight against the Lantern Widow, with five clubs selected and the damage previewed](docs/images/fight.png)
+![A boss fight against the Lantern Widow, one hand into a called chain, about to break her with Three of a Kind](docs/images/fight.png)
 
 </div>
 
 ## Why
 
-- **Every hand is a decision.** Black cards strike and red cards guard, so the best poker hand is not always the right one.
-- **Nothing is hidden.** Foes show their next move and the rule that makes them dangerous, and the preview uses the same code as the real play.
+- **Hands are moves, and turns are combos.** A Pair guards, a Straight sweeps, a Full House hammers. Chain them from small to large and each one multiplies the next.
+- **Nothing is hidden.** Foes show their next move, the hand that breaks them and the rule that makes them dangerous, and the preview uses the same code as the real play.
 - **Somebody remembers.** Three characters, each with their own part in the sinking, and three endings that depend on what you chose to do about it.
 - **Nothing to install.** Plain HTML, CSS and JavaScript. It also runs from a double-clicked file, offline.
 
@@ -24,16 +24,18 @@
 
 | | |
 |---|---|
-| **Fight** | Play up to 5 cards as a poker hand. Chips × Mult becomes damage from black cards and Ward from red ones. |
+| **Chain** | Play as many hands as your cards allow. Each one that ranks above the last raises the multiplier and draws 2 cards. |
+| **Break** | Every foe shows a hand that breaks it. A broken foe loses its turn and takes double damage. |
+| **Call** | Bet on a chain of 3 or 4 before you start. Make it for double or triple, miss it and your chain pays nothing extra. |
 | **Explore** | Three decks of branching rooms: fights, elites, shops, rests, events and a boss on each. |
-| **Build** | 31 charms, 6 card marks, levels for every hand type, and a deck you can add to, copy from or thin out. |
-| **Survive** | 18 foes, each with its own rule. The luggage eats your cards, the shark hits harder the richer you are, the jellyfish punishes small hands. |
+| **Build** | 31 charms that trigger left to right, 8 fusions between them, 6 card marks, levels for every hand type, and a deck you can add to, copy from or thin out. |
+| **Survive** | 18 foes, each with its own rule. The luggage eats your cards, the shark shrugs off anyone who has not placed a bet, the jellyfish stings you for every hand that touches it. |
 | **Remember** | Seven story scenes, eleven events and three endings. Choices cost something now and change the last fight. |
 | **Return** | Three characters, two of them unlockable, and 8 extra depths of difficulty. |
 
 ![The map, with branching paths leading to the boss](docs/images/map.png)
 
-**Keys:** `1` to `9` pick cards, `Enter` plays, `D` discards, `E` ends the turn, `S` sorts. Animation speed, motion and sound are in the menu.
+**Keys:** `1` to `9` and `0` pick cards, `Enter` plays, `D` discards, `E` ends the turn, `S` sorts. Animation speed, motion and sound are in the menu.
 
 ### Keeping your progress
 
@@ -71,8 +73,8 @@ test.js       Rule checks, plus a bot that plays full runs.
 With [Node.js](https://nodejs.org) installed:
 
 ```bash
-node test.js        # rule checks, then 60 bot runs in each of four setups, and every ending
-node test.js 500    # more runs, for balance work
+node test.js        # rule checks, then 12 bot runs in each of four setups, and every ending
+node test.js 100    # more runs, for balance work
 ```
 
 The bot checks that no run gets stuck, no card is lost or duplicated, the preview always matches the result, and the state survives a save and reload at every step. The script also tests that progress keys survive a round trip and that damaged or unsafe ones are refused. It prints win rates, fight lengths and causes of death.

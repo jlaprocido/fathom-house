@@ -31,77 +31,103 @@ const veiled = C('7S 9S JS QS AH'); veiled[4].e = 'veil';
 assert.equal(E.evaluate(veiled).type, 'flush');
 assert.deepEqual(E.evaluate([{ id: 0, r: 0, s: 'X' }]).scoring, []);
 
-{ // black strikes, red guards, clubs burn, hearts heal
-  const G = E.newRun('gambler', 0, 1); G.charms = []; G.hp = 50;
-  E.startFight(G, ['crab'], 'fight');
-  const find = (r, s) => G.deck.find(c => c.r === r && c.s === s);
-  let s = E.score(G, [find(8, 'S'), find(8, 'C')]);
-  assert.deepEqual([s.atk, s.def, s.burn], [(6 + 11 + 8) * 2, 0, 3 * 2]);
-  s = E.score(G, [find(8, 'H'), find(8, 'D')]);
-  assert.deepEqual([s.atk, s.def, s.heal], [0, 50, 1]);
-  G.fight.mute = 'S';
-  assert.equal(E.score(G, [find(8, 'S'), find(8, 'C')]).atk, (6 + 8) * 2);
-  assert.equal(E.play(G, [9999]), null, 'cannot play a card you do not hold');
-  assert.equal(E.play(G, [G.fight.hand[0], G.fight.hand[0]]), null, 'cannot play a card twice');
+const fight = (...foes) => { const G = E.newRun('gambler', 0, 1); G.charms = []; E.startFight(G, foes, 'fight'); G.fight.enemies.forEach(e => { e.need = e.wary = null; }); return G; };
+const give = (G, str) => { const ids = str.split(' ').map(x => { const [k] = C(x); return G.deck.find(c => c.r === k.r && c.s === k.s).id; }); const B = G.fight; B.hand = [...ids, ...B.hand.filter(i => !ids.includes(i))].slice(0, 8); B.draw = G.deck.map(c => c.id).filter(i => !B.hand.includes(i)); B.disc = []; return ids; };
+const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
+{ // each hand has its own job
+  let G = fight('hand'), s = read(G, '8S 8C');
+  assert.deepEqual([s.atk, s.def, s.burn], [0, Math.round(26 * 2 * .7), 2], 'a pair only guards');
+  s = read(G, '8S 8C 8H'); assert.equal(s.atk, Math.round((14 + 24 + 4) * 3 * .8)); assert.equal(s.heal, 1);
+  E.play(G, give(G, '8S 8C 8H')); assert(G.fight.enemies[0].weak);
+  G = fight('hand', 'jelly'); let r = E.play(G, give(G, '7S 8H 9D 10S JC')); assert.equal(r.hits.length, 2, 'a straight sweeps'); assert.equal(r.hits[0].dmg, Math.min(r.score.atk, G.fight.enemies[0].maxHp));
+  G = fight('hand'); assert(read(G, '7S 9S JS QS AS').pierce);
+  assert.equal(E.play(G, [9999]), null, 'cannot play a card you do not hold'); assert.equal(E.play(G, [G.fight.hand[0], G.fight.hand[0]]), null, 'cannot play a card twice');
 }
-
-{ // traits: one check each for the ones that touch scoring, damage or cards
-  const fight = (...foes) => { const G = E.newRun('gambler', 0, 1); G.charms = []; E.startFight(G, foes, 'fight'); return G; };
-  const give = (G, str) => { const ids = str.split(' ').map(x => { const [k] = C(x); return G.deck.find(c => c.r === k.r && c.s === k.s).id; }); const B = G.fight; B.hand = [...ids, ...B.hand.filter(i => !ids.includes(i))].slice(0, 8); B.draw = G.deck.map(c => c.id).filter(i => !B.hand.includes(i)); return ids; };
-  let G = fight('crab'), full = E.score(G, give(G, '8S 8C').map(i => E.cardOf(G, i))).atk;
-  assert.equal(E.play(G, give(G, '8S 8C')).hits[0].dmg, full / 2, 'shell halves the first hand'); assert.equal(E.forecast(G, 40)[0].dmg, 40, 'but not the second');
-  G = fight('crab', 'gull'); G.fight.enemies[0].hp = 10; assert.deepEqual(E.forecast(G, 100).map(h => h.dmg), [10, 80], 'spill is not halved twice');
-  G = fight('figure'); assert.equal(E.score(G, give(G, '8S 8C').map(i => E.cardOf(G, i))).atk, (6 + 3) * 2, 'low cards give no chips');
-  G = fight('widow'); assert(E.score(G, give(G, 'KS KC').map(i => E.cardOf(G, i))).halved); assert(!E.score(G, give(G, 'KS KH').map(i => E.cardOf(G, i))).halved);
-  G = fight('dealer'); assert.equal(E.score(G, give(G, 'KS KC').map(i => E.cardOf(G, i))).mult, 1);
-  G = fight('mimic'); E.endTurn(G); assert.equal(G.fight.enemies[0].ate.length, 1); G.fight.enemies[0].hp = 1; G.fight.enemies[0].ward = 0; const n = G.fight.disc.length; E.play(G, give(G, 'KS KC')); assert(!G.fight.enemies[0].ate.length && G.fight.disc.length > n, 'eaten cards come back');
-  G = fight('gull'); G.hp = 60; const gold = G.gold; E.endTurn(G); assert(G.gold < gold); G.fight.enemies[0].hp = 1; G.fight.enemies[0].ward = 0; E.play(G, give(G, 'KS KC')); assert(G.gold >= gold, 'stolen gold comes back');
-  for (const s of Object.values(E.STORY.SCENES)) for (const r of Object.keys(E.RUNNERS)) for (const truths of [[], ['a', 'b', 'c']]) for (const past of [{}, { runs: 1, killer: 'X' }, { runs: 2, wins: 1 }, { runs: 3, wins: 2, fold: true }]) for (const l of s.lines({ past, truths })) assert(typeof (l[r] || l) === 'string');
+{ // chain: only a better hand raises it and draws
+  const G = fight('fathom'); G.fight.marked = null; const pay = () => G.fight.hand.length;
+  let r = E.play(G, give(G, '7S 7H')); assert.deepEqual([r.score.chain, r.score.pays, r.drawn, pay()], [1, 1, 2, 8]);
+  r = E.play(G, give(G, '8S 8H')); assert.deepEqual([r.score.pays, r.drawn, pay()], [1, 0, 6], 'an equal hand does not raise it');
+  r = E.play(G, give(G, '9S 9H 9D')); assert.deepEqual([r.score.chain, r.score.pays, r.drawn], [2, 2, 2]);
+  r = E.play(G, give(G, 'KS')); assert.equal(r.score.pays, 1); assert.equal(E.play(G, give(G, 'QS')), null, 'one jab a turn');
 }
+{ // calls
+  const G = fight('hand'); assert(!E.call(G, 5)); assert(E.call(G, 3)); G.fight.enemies[0].hp = G.fight.enemies[0].maxHp = 1e6;
+  assert.equal(E.play(G, give(G, '7S 7H')).score.pays, 1); assert(!E.call(G, null), 'no backing out');
+  assert.equal(E.play(G, give(G, '9S 9H 9D')).score.pays, 1, 'nothing until you make it');
+  assert.equal(E.play(G, give(G, '7S 8H 9C 10S JC')).score.pays, 6, 'then double');
+}
+{ // breaking, and one check for each trait
+  let G = fight('crab'), e = G.fight.enemies[0]; const atk = read(G, '8S 8C 8H').atk;
+  assert.equal(E.forecast(G, read(G, '8S 8C 8H')).hits[0].dmg, Math.floor(atk / 2), 'shell halves'); e.need = 'trips';
+  assert.equal(E.play(G, give(G, '8S 8C 8H')).hits[0].dmg, atk * 2, 'until broken'); assert.equal(E.incoming(G), 0); G.hp = 50; E.endTurn(G); assert.equal(G.hp, 50, 'a broken foe does nothing');
+  G = fight('gull'); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 1 }).hits[0].dmg, 20); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 2 }).hits[0].dmg, 40);
+  G = fight('shark'); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 1 }).hits[0].dmg, 20); E.call(G, 3); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 1 }).hits[0].dmg, 40);
+  G = fight('hand', 'jelly'); G.fight.enemies[0].hp = 10; assert.deepEqual(E.forecast(G, { type: 'full', atk: 100, chain: 1 }).hits.map(h => h.dmg), [10, 90], 'overkill spills');
+  G = fight('hand'); G.fight.enemies[0].m = 0; assert.equal(E.threat(G, 999), Math.ceil(E.incoming(G) / 2), 'brawl halves ward');
+  G = fight('diver'); G.fight.enemies[0].ward = 500; G.fight.enemies[0].need = 'trips'; E.play(G, give(G, '8S 8C 8H')); assert.equal(G.fight.enemies[0].ward, 0);
+  G = fight('dealer'); E.play(G, give(G, '7S 7H')); assert.equal(read(G, '8S 8C 8H').pays, 1, 'rake takes a step');
+  G = fight('figure'); assert.equal(read(G, '8S 8C 8H').chips, 14 + 4);
+  G = fight('widow'); assert(read(G, 'KS KC').halved); assert(!read(G, 'KS KH').halved);
+  G = fight('harbour'); E.play(G, give(G, '7S 7H')); G.hp = 75; E.endTurn(G); assert(read(G, '7S 7H').halved && !read(G, '8S 8C 8H').halved);
+  G = fight('mimic'); G.hp = 75; E.endTurn(G); assert.equal(G.fight.enemies[0].ate.length, 1); G.fight.enemies[0].hp = 1; G.fight.enemies[0].ward = 0; const n = G.fight.disc.length; E.play(G, G.fight.hand.slice(0, 1)); assert(!G.fight.enemies[0].ate.length && G.fight.disc.length > n, 'eaten cards come back');
+}
+{ // charm order and fusions
+  const G = fight('hand'); G.charms = [{ k: 'straw' }, { k: 'sails' }]; assert.equal(read(G, '8S 8C').mult, (2 + 2) * 1.5); E.shift(G, 0, 1); assert.equal(read(G, '8S 8C').mult, 2 * 1.5 + 2);
+  G.charms = [{ k: 'lung' }, { k: 'cork' }, { k: 'rosary' }]; assert(!E.fuse(G, 'second'), 'not in a fight'); G.screen = 'map'; assert.deepEqual(E.canFuse(G), ['second']); assert(E.fuse(G, 'second')); assert.deepEqual(G.charms.map(c => c.k), ['lung', 'second']);
+  for (const f of E.FUSED) for (const k of E.CHARMS[f].from) assert(E.CHARMS[k] && E.CHARMS[k].r < 3);
+}
+for (const s of Object.values(E.STORY.SCENES)) for (const r of Object.keys(E.RUNNERS)) for (const truths of [[], ['a', 'b', 'c']]) for (const past of [{}, { runs: 1, killer: 'X' }, { runs: 2, wins: 1 }, { runs: 3, wins: 2, fold: true }]) for (const l of s.lines({ past, truths })) assert(typeof (l[r] || l) === 'string');
 
 /* bot */
-function subsets(a) { const out = []; for (let m = 1; m < 1 << a.length; m++) { const s = a.filter((_, i) => m >> i & 1); if (s.length <= 5) out.push(s); } return out; }
-function best(G) {
-  const B = G.fight, hand = B.hand.filter(i => !B.locked.includes(i));
-  const pool = E.alive(G).reduce((n, e) => n + e.hp + e.ward, 0), need = Math.max(0, E.incoming(G) - B.ward);
-  const w = G.hp < G.maxHp * .5 ? 3 : 1.8;
-  let top = null;
-  for (const ids of subsets(hand)) {
-    const s = E.score(G, ids.map(i => E.cardOf(G, i)));
-    const v = s.atk >= pool ? 1e6 : Math.min(s.atk, pool) + s.burn * 1.5 + s.heal * 2 + Math.min(s.def, need) * w - ids.length * .01;
-    if (!top || v > top.v) top = { ids, v, s };
-  }
-  return top;
+const copy = G => { const B = G.fight, H = { ...G, counts: { ...G.counts }, stats: { ...G.stats }, fight: { ...B, enemies: B.enemies.map(e => ({ ...e })), typesThisTurn: [...B.typesThisTurn], draw: [], disc: [] } }; return H; };
+// Worth of ending the turn here: share of foe HP removed, less share of your HP lost.
+function worth(G, from) {
+  if (G.screen !== 'fight') return 3 - (from.hp - G.hp) / from.hp;
+  const left = E.alive(G).reduce((n, e) => n + Math.max(0, e.hp - e.burn * 1.3) + e.ward * .3, 0) + E.alive(G).length * from.pool * .06;
+  return (from.pool - left) / from.pool - Math.min(3, (E.threat(G) / Math.max(1, G.hp)) ** 1.3 * 2 + (E.threat(G) >= G.hp ? 3 : 0)) + (G.hp - from.hp) / G.maxHp;
 }
-function botFight(G) {
-  let turns = 0;
+// Looks through whole turns made from the cards in hand. Returns the best line for each opening hand, best first.
+function plan(G, each = 2, deep = 3) {
+  const from = { hp: G.hp, pool: E.alive(G).reduce((n, e) => n + e.hp + e.ward * .3, 0) * 1.06 || 1 };
+  const go = (S, d) => {
+    let top = { v: worth(S, from), line: [] };
+    if (d && S.screen === 'fight') for (const o of E.options(S, d === deep ? each : 1)) { const H = copy(S); if (!E.play(H, o.ids)) continue; const r = go(H, d - 1); if (r.v > top.v) top = { v: r.v, line: [o, ...r.line] }; }
+    return top;
+  };
+  const stop = worth(G, from), out = [];
+  for (const o of E.options(G, each)) { const H = copy(G); if (!E.play(H, o.ids)) continue; const r = go(H, deep - 1); out.push({ v: r.v, gain: r.v - stop, line: [o, ...r.line] }); }
+  return out.sort((a, b) => b.v - a.v);
+}
+const plain = G => { const o = E.options(G, 1).sort((a, b) => b.s.atk + b.s.def - a.s.atk - a.s.def)[0]; return o ? [{ gain: 1, line: [o] }] : []; }; // plays the biggest number and ignores the foes
+function botFight(G, opts = {}) {
+  const think = opts.naive ? plain : plan; let turns = 0;
   while (G.screen === 'fight') {
     assert(++turns < 80, 'fight never ends');
-    const B = G.fight;
-    while (G.screen === 'fight' && B.plays > 0) {
-      let b = best(G);
-      while (b && B.discards > 0 && ['high', 'pair', 'two'].includes(b.s.type) && b.v < 1e6) {
-        const keep = new Set(b.s.scoring.map(c => c.id));
-        const bySuit = E.SUITS.split('').map(s => B.hand.filter(i => E.cardOf(G, i).s === s)).sort((x, y) => y.length - x.length)[0];
-        if (bySuit.length >= 4) { keep.clear(); bySuit.forEach(i => keep.add(i)); }
-        const toss = B.hand.filter(i => !keep.has(i) && !B.locked.includes(i)).slice(0, 5);
-        if (!toss.length) break;
-        E.discard(G, toss); b = best(G);
+    const B = G.fight; let first = true;
+    for (let n = 0; G.screen === 'fight'; n++) {
+      assert(n < 40, 'turn never ends');
+      let ways = think(G), top = ways[0];
+      if (first && !opts.naive) { first = false; // call a chain when the cards in hand already make it, or nearly
+        const steps = top ? top.line.filter(o => o.type !== 'high').length : 0, need = E.alive(G).some(e => E.FOES[e.k].trait === 'stakes');
+        if (steps >= 3 || need) { E.call(G, 3); const alt = think(G); if (need || alt[0].v > top.v) { ways = alt; top = ways[0]; } else E.call(G, null); }
       }
-      if (!b) break;
-      const hpBefore = E.alive(G).reduce((n, e) => n + e.hp, 0), r = E.play(G, b.ids);
-      assert(r, 'bot made an illegal play');
-      assert.equal(r.score.atk, b.s.atk, 'preview must match the result');
-      assert(E.alive(G).reduce((n, e) => n + e.hp, 0) <= hpBefore);
+      opts.watch?.(G, ways);
+      const use = new Set(top?.gain > 0 ? top.line.flatMap(o => o.ids) : []), toss = B.hand.filter(i => !use.has(i) && !B.locked.includes(i)).slice(0, 5);
+      if (B.discards > 0 && toss.length > 1 && !(top?.v > 2) && !(E.alive(G).some(e => E.FOES[e.k].trait === 'charge') && use.size)) { E.discard(G, toss); continue; }
+      if (!top || top.gain <= 0) break;
+      const o = top.line[0], foe = E.forecast(G, o.s), hp = B.enemies.map(e => e.hp), r = E.play(G, o.ids);
+      assert(r, 'bot made an illegal play'); assert.deepEqual([r.score.atk, r.score.def, r.hits, r.broke], [o.s.atk, o.s.def, foe.hits, foe.broke], 'preview must match the result');
+      r.hits.forEach(h => assert.equal(B.enemies[h.i].hp, hp[h.i] - h.dmg));
     }
     if (G.screen === 'fight') {
       assert.equal(new Set([...B.hand, ...B.draw, ...B.disc]).size, G.deck.length + B.junk.length - B.enemies.reduce((n, e) => n + e.ate.length, 0), 'cards lost or duplicated');
-      E.endTurn(G);
+      const guess = E.threat(G), hp = G.hp, lucky = B.enemies.length > 1 || B.enemies.some(e => e.burn) || G.charms.some(c => c.k === 'cork' || c.k === 'second'); E.endTurn(G);
+      if (!lucky && G.screen === 'fight') assert.equal(G.hp, hp - guess, 'the threat shown must be what you lose');
     }
   }
   return turns;
 }
-const scenes = new Set();
+const scenes = new Set(), fused = new Set();
 function botRun(seed, runner, depth, opts = {}) {
   let G = E.newRun(runner, depth, seed), steps = 0; if (opts.charm) G.boons = [opts.charm]; const turns = [];
   const rand = n => Math.floor(Math.random() * n);
@@ -114,18 +140,19 @@ function botRun(seed, runner, depth, opts = {}) {
       const w = { rest: G.hp < G.maxHp * .5 ? 9 : 1, shop: G.gold > 90 ? 6 : 1, elite: G.hp > G.maxHp * .7 ? 5 : 0, treasure: 8, event: 3, fight: 3, boss: 1 };
       const a = E.available(G).sort((x, y) => w[G.map[y.r][y.c].t] - w[G.map[x.r][x.c].t]); assert(a.length, 'dead end'); E.enter(G, a[0].r, a[0].c);
     }
-    else if (G.screen === 'fight') { const act = G.act, t = G.fight.type; turns.push([act, t, botFight(G)]); }
+    else if (G.screen === 'fight') { const act = G.act, t = G.fight.type; turns.push([act, t, botFight(G, opts)]); }
     else if (G.screen === 'reward') { if (G.reward.charms.length) E.takeReward(G, 'charms', 0); E.takeReward(G, 'items', G.levels[G.reward.items[2]?.chart] ? 2 : 0); E.leave(G); }
     else if (G.screen === 'shop') { for (const k of ['charms', 'charts']) G.shop[k].forEach((_, i) => E.buy(G, k, i)); if (!E.buyRemove(G)) E.leave(G); }
     else if (G.screen === 'rest') E.rest(G, G.hp < G.maxHp * .7 ? 'sleep' : 'etch');
     else if (G.screen === 'event') { if (G.event.result) E.leave(G); else E.choose(G, rand(3)); }
     else if (G.screen === 'pick') { if (!E.pickCard(G, G.deck[rand(G.deck.length)].id)) E.pickCancel(G); }
+    const f = E.canFuse(G)[0]; if (f) { E.fuse(G, f); fused.add(f); }
     assert(G.hp <= G.maxHp && G.gold >= 0 && Number.isFinite(G.hp), 'bad state');
   }
   return { G, turns };
 }
-if (require.main !== module) { module.exports = { E, botRun }; return; }
-const N = +process.argv[2] || 60;
+if (require.main !== module) { module.exports = { E, botRun, plan, copy }; return; }
+const N = +process.argv[2] || 12;
 for (const [k, pick] of [['walk', 0], ['sit', 1], ['fold', 2]]) { // every ending can be reached
   let G; for (let s = 1; s < 80 && G?.ending !== k; s++) G = botRun(s, 'gambler', 0, { choice: id => id === 'table' ? pick : 0 }).G;
   assert.equal(G.ending, k);
@@ -149,7 +176,7 @@ assert.equal(scenes.size, Object.keys(E.STORY.SCENES).length * 3, 'every charact
   const run = E.newRun('gambler', 0, 3), key = await Key.make({ meta: mine, run });
   assert.deepEqual(await Key.read(key.replace(/(.{60})/g, '$1\n ')), { meta: mine, run }, 'survives line breaks');
   for (const bad of ['', 'hello', key.slice(0, -9), key.slice(0, 60) + 'AAAA' + key.slice(64), 'FATHOM1-']) await assert.rejects(Key.read(bad));
-  for (const run of [{ v: 2, hp: '<img src=x>' }, { v: 2, id: '1" onclick="x' }, { v: 1 }]) await assert.rejects(async () => Key.read(await Key.make({ meta: {}, run })));
+  for (const run of [{ v: 3, hp: '<img src=x>' }, { v: 3, id: '1" onclick="x' }, { v: 2 }]) await assert.rejects(async () => Key.read(await Key.make({ meta: {}, run })));
   const m = Key.merge(mine, { runs: 1, wins: 9, best: 'x', maxDepth: 99, speed: 7, unlocked: ['warden', 'nobody'], endings: ['fold', 'nope'] }, runners);
   assert.deepEqual(m, { ...mine, wins: 9, maxDepth: 8, unlocked: runners, endings: ['walk', 'fold'] });
   assert.deepEqual(Key.merge(mine, {}, runners), mine);

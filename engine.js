@@ -7,20 +7,24 @@ const Engine = (() => {
   const isBlack = c => c.s === 'S' || c.s === 'C';
   const pips = c => c.r === 14 ? 11 : Math.min(c.r, 10);
 
-  // c/m: base chips and mult. lc/lm: gained per level.
+  // Weakest first: a hand must beat the best one so far this turn to raise the chain.
+  // c/m: base chips and mult. lc/lm: gained per level. d/w: share of the hand's power dealt as damage, gained as Ward.
   const HANDS = {
-    high:     { n: 'High Card',       c: 3,  m: 1, lc: 5,  lm: 1 },
-    pair:     { n: 'Pair',            c: 6,  m: 2, lc: 5,  lm: 1 },
-    two:      { n: 'Two Pair',        c: 10, m: 2, lc: 6,  lm: 1 },
-    trips:    { n: 'Three of a Kind', c: 14, m: 3, lc: 8,  lm: 1 },
-    straight: { n: 'Straight',        c: 14, m: 3, lc: 8,  lm: 1 },
-    full:     { n: 'Full House',      c: 18, m: 3, lc: 9,  lm: 1 },
-    flush:    { n: 'Flush',           c: 20, m: 3, lc: 9,  lm: 1 },
-    quads:    { n: 'Four of a Kind',  c: 28, m: 5, lc: 12, lm: 2 },
-    sflush:   { n: 'Straight Flush',  c: 35, m: 6, lc: 14, lm: 2 },
-    five:     { n: 'Five of a Kind',  c: 40, m: 7, lc: 15, lm: 2 },
+    high:     { n: 'High Card',       v: 'Jab',     c: 3,  m: 1, lc: 5,  lm: 1, d: 1,   w: 0,  t: 'A small hit. Once a turn. Does not chain.' },
+    pair:     { n: 'Pair',            v: 'Guard',   c: 6,  m: 2, lc: 6,  lm: 1, d: 0,   w: .7, t: 'All Ward, no damage.' },
+    two:      { n: 'Two Pair',        v: 'Parry',   c: 10, m: 2, lc: 7,  lm: 1, d: .6,  w: .4, t: 'Damage and Ward.' },
+    trips:    { n: 'Three of a Kind', v: 'Stagger', c: 14, m: 3, lc: 8,  lm: 1, d: .8,  w: 0,  t: 'Damage, and the foe hits for half this turn.' },
+    straight: { n: 'Straight',        v: 'Sweep',   c: 14, m: 3, lc: 8,  lm: 1, d: .9,  w: 0,  t: 'Hits every foe in full.', all: 1 },
+    flush:    { n: 'Flush',           v: 'Surge',   c: 18, m: 3, lc: 9,  lm: 1, d: 1,   w: 0,  t: 'Damage plus its suit: ♠ ignores Ward, ♣ burns, ♥ heals 10, ♦ gives Ward.', surge: 1 },
+    full:     { n: 'Full House',      v: 'Hammer',  c: 20, m: 3, lc: 9,  lm: 1, d: 1.5, w: 0,  t: 'One huge blow.' },
+    quads:    { n: 'Four of a Kind',  v: 'Execute', c: 28, m: 5, lc: 12, lm: 2, d: 1.2, w: 0,  t: 'A finishing blow. Always breaks the foe.' },
+    sflush:   { n: 'Straight Flush',  v: 'Deluge',  c: 35, m: 6, lc: 14, lm: 2, d: 1,   w: 0,  t: 'A Sweep and a Surge at once.', all: 1, surge: 1 },
+    five:     { n: 'Five of a Kind',  v: 'Impossible', c: 40, m: 7, lc: 15, lm: 2, d: 1.5, w: 0, t: 'It should not exist. Breaks every foe.', all: 1 },
   };
-  const PAIRED = ['pair', 'two', 'trips', 'full', 'quads', 'five'];
+  const ORDER = Object.keys(HANDS);
+  const DRAW = 2, MAX_HAND = 11;
+  // Call a chain before you act. Until you reach it your chain pays nothing. From then on it pays this many times over.
+  const CALLS = { 3: 2, 4: 3 };
 
   const MARKS = {
     keen:  { n: 'Keen',    d: '+8 chips when scored' },
@@ -31,86 +35,99 @@ const Engine = (() => {
     veil:  { n: 'Veiled',  d: 'Counts as any suit for flushes' },
   };
 
-  // r: rarity. card() runs per scored card, add() then mul() once per hand, so slot order never matters.
+  // r: rarity. card() runs for each scored card, then on() runs left to right, so slot order matters.
   const CHARMS = {
-    knuckle:  { r: 0, g: '✊', n: 'Brass Knuckle',    d: '+1 Mult', add: c => { c.mult += 1; } },
-    twins:    { r: 0, g: '⚭', n: 'Twin Coins',       d: '+2 Mult on a Pair or Two Pair', add: c => { if (c.type === 'pair' || c.type === 'two') c.mult += 2; } },
-    harpoon:  { r: 0, g: '♠', n: 'Harpoon',          d: 'Scored ♠ give +9 chips', card: (c, k) => { if (k.s === 'S') c.black += 9; } },
-    tar:      { r: 0, g: '♣', n: 'Tar Lamp',         d: 'Scored ♣ apply +3 Burn', card: (c, k) => { if (k.s === 'C') c.burn += 3; } },
-    rosary:   { r: 0, g: '♥', n: 'Coral Rosary',     d: 'Scored ♥ give +4 chips and heal 1 more', card: (c, k) => { if (k.s === 'H') { c.red += 4; c.heal++; } } },
-    plate:    { r: 0, g: '♦', n: 'Hull Plate',       d: 'Scored ♦ give +6 chips', card: (c, k) => { if (k.s === 'D') c.red += 6; } },
-    straw:    { r: 0, g: '☰', n: 'Short Straw',      d: '+3 Mult if you play 3 cards or fewer', add: c => { if (c.played.length <= 3) c.mult += 3; } },
-    court:    { r: 0, g: '♛', n: 'Court Invitation', d: 'Scored J, Q and K give +5 chips', card: (c, k) => { if (k.r > 10 && k.r < 14) side(c, k, 5); } },
-    sounding: { r: 0, g: '⚲', n: 'Sounding Line',    d: '+4 chips for each card left in hand', add: c => { spread(c, 4 * c.held.length); } },
+    knuckle:  { r: 0, g: '✊', n: 'Brass Knuckle',    d: '+1 Mult for each step of your chain', on: c => { c.mult += c.chain; } },
+    twins:    { r: 0, g: '⚭', n: 'Twin Coins',       d: 'Pairs also deal their Ward as damage' },
+    harpoon:  { r: 0, g: '♠', n: 'Harpoon',          d: 'Scored ♠ give +8 chips', card: (c, k) => { if (k.s === 'S') c.chips += 8; } },
+    tar:      { r: 0, g: '♣', n: 'Tar Lamp',         d: '+1 chip for every 4 Burn on your target', on: (c, G) => { c.chips += Math.floor((G.fight.enemies[G.fight.target]?.burn || 0) / 4); } },
+    rosary:   { r: 0, g: '♥', n: 'Coral Rosary',     d: 'Hands that score 2 or more ♥ heal 5 more', on: c => { if (c.scoring.filter(k => k.s === 'H').length > 1) c.heal += 5; } },
+    plate:    { r: 0, g: '♦', n: 'Hull Plate',       d: 'Scored ♦ give 5 more Ward', card: (c, k) => { if (k.s === 'D') c.dia += 5; } },
+    straw:    { r: 0, g: '☰', n: 'Short Straw',      d: '+2 Mult on hands of 3 cards or fewer', on: c => { if (c.scoring.length <= 3) c.mult += 2; } },
+    court:    { r: 0, g: '♛', n: 'Court Invitation', d: 'Scored J, Q and K give +6 chips', card: (c, k) => { if (k.r > 10 && k.r < 14) c.chips += 6; } },
+    sounding: { r: 0, g: '⚲', n: 'Sounding Line',    d: '+4 chips for each card left in hand', on: c => { c.chips += 4 * c.held.length; } },
     lung:     { r: 0, g: '◎', n: 'Spare Lung',       d: '+1 discard each turn' },
-    coat:     { r: 0, g: '☂', n: 'Oilskin Coat',     d: 'Start each turn with 8 Ward, doubled each deck down' },
-    pawn:     { r: 0, g: '⚖', n: 'Pawn Ticket',      d: 'After a fight, gain 1 gold per 4 you hold (max 20)' },
+    coat:     { r: 0, g: '☂', n: 'Oilskin Coat',     d: 'Keep half your unused Ward between turns' },
+    pawn:     { r: 0, g: '⚖', n: 'Pawn Ticket',      d: 'Breaking a foe gives 7 gold' },
     finger:   { r: 1, g: '☟', n: 'Missing Finger',   d: 'Straights and Flushes need only 4 cards' },
     pocket:   { r: 1, g: '⊞', n: 'Deep Pockets',     d: '+1 hand size' },
-    tally:    { r: 1, g: '☠', n: 'Tally Knife',      d: '+1 Mult for every 5 enemies slain while you hold this', add: (c, G, me) => { c.mult += Math.floor(me.n / 5); } },
-    hymnal:   { r: 1, g: '♪', n: 'Drowned Hymnal',   d: '+2 chips for each card discarded this fight', add: (c, G) => { spread(c, 2 * G.fight.discarded); } },
-    bell:     { r: 1, g: '♨', n: 'Opening Bell',     d: 'First hand of each fight has ×2 Mult', mul: (c, G) => { if (!G.fight.handsPlayed) c.x *= 2; } },
-    candle:   { r: 1, g: '☼', n: 'Last Candle',      d: 'Last hand of each turn has +3 Mult', add: (c, G) => { if (G.fight.plays === 1) c.mult += 3; } },
-    sails:    { r: 1, g: '⚑', n: 'Black Sails',      d: '×2 Mult if every scored card is the same colour', mul: c => { if (c.scoring.every(isBlack) || !c.scoring.some(isBlack)) c.x *= 2; } },
-    keel:     { r: 1, g: '⚓', n: 'Spiked Keel',      d: 'A quarter of the Ward a hand gives is also dealt as damage' },
-    mirror:   { r: 1, g: '◐', n: 'Mirror Shard',     d: 'The first scored card scores again' },
-    hook:     { r: 1, g: '☾', n: 'Gilt Hook',        d: '+1 Mult per 40 gold held', add: (c, G) => { c.mult += Math.floor(G.gold / 40); } },
-    ladder:   { r: 1, g: '☷', n: 'Rope Ladder',      d: 'Straights have ×2 Mult', mul: c => { if (c.type === 'straight' || c.type === 'sflush') c.x *= 2; } },
-    wheel:    { r: 2, g: '☸', n: "Captain's Wheel",  d: '+1 hand each turn, but −1 discard and −1 hand size' },
+    tally:    { r: 1, g: '☠', n: 'Tally Knife',      d: '+1 Mult for each time you broke a foe this fight', on: (c, G) => { c.mult += G.fight.breaks; } },
+    hymnal:   { r: 1, g: '♪', n: 'Drowned Hymnal',   d: '+1 chip for each card discarded this fight', on: (c, G) => { c.chips += G.fight.discarded; } },
+    bell:     { r: 1, g: '♨', n: 'Opening Bell',     d: 'Your first hand each turn draws 1 more card' },
+    candle:   { r: 1, g: '☼', n: 'Last Candle',      d: '×1.5 Mult if it leaves 3 or fewer cards in your hand', on: c => { if (c.held.length <= 3) c.mult *= 1.5; } },
+    sails:    { r: 1, g: '⚑', n: 'Black Sails',      d: '×1.5 Mult if every scored card is the same colour', on: c => { if (c.scoring.every(isBlack) || !c.scoring.some(isBlack)) c.mult *= 1.5; } },
+    keel:     { r: 1, g: '⚓', n: 'Spiked Keel',      d: 'A third of the Ward a hand gives is also dealt as damage' },
+    mirror:   { r: 1, g: '◐', n: 'Mirror Shard',     d: 'The first scored card scores 2 more times' },
+    hook:     { r: 1, g: '☾', n: 'Gilt Hook',        d: '+1 Mult per 40 gold held', on: (c, G) => { c.mult += Math.floor(G.gold / 40); } },
+    ladder:   { r: 1, g: '☷', n: 'Rope Ladder',      d: 'Straights have ×1.75 Mult', on: c => { if (c.type === 'straight' || c.type === 'sflush') c.mult *= 1.75; } },
+    wheel:    { r: 2, g: '☸', n: "Captain's Wheel",  d: 'Called chains need one less step' },
     company:  { r: 2, g: '♟', n: 'Low Company',      d: 'Scored 7, 8 and 9 score twice' },
-    deadman:  { r: 2, g: '✝', n: "Dead Man's Hand",  d: '×3 Mult on Two Pair with an Ace or an 8', mul: c => { if (c.type === 'two' && c.scoring.some(k => k.r === 14 || k.r === 8)) c.x *= 3; } },
-    crown:    { r: 2, g: '♚', n: 'Abyssal Crown',    d: '×1.3 Mult for each King left in hand', mul: c => { c.x *= 1.3 ** c.held.filter(k => k.r === 13).length; } },
-    compass:  { r: 2, g: '✦', n: 'Blood Compass',    d: '×2 Mult while at two thirds HP or less', mul: (c, G) => { if (G.hp <= G.maxHp * 2 / 3) c.x *= 2; } },
+    deadman:  { r: 2, g: '✝', n: "Dead Man's Hand",  d: '×4 Mult on Two Pair with an Ace or an 8', on: c => { if (c.type === 'two' && c.scoring.some(k => k.r === 14 || k.r === 8)) c.mult *= 4; } },
+    crown:    { r: 2, g: '♚', n: 'Abyssal Crown',    d: '×1.3 Mult for each King left in hand', on: c => { c.mult *= 1.3 ** c.held.filter(k => k.r === 13).length; } },
+    compass:  { r: 2, g: '✦', n: 'Blood Compass',    d: '×1.75 Mult while at half HP or less', on: (c, G) => { if (G.hp <= G.maxHp / 2) c.mult *= 1.75; } },
     cork:     { r: 2, g: '❤', n: 'Cork Heart',       d: 'The first time you would die, rise with half HP. Then it is gone.' },
-    idol:     { r: 2, g: '♆', n: 'Furnace Idol',     d: 'Burn fades by a quarter each turn instead of half, and scored ♣ apply +1 more', card: (c, k) => { if (k.s === 'C') c.burn += 1; } },
-    house:    { r: 2, g: '⌂', n: 'House Edge',       d: '×1.5 Mult on hands of 5 scored cards', mul: c => { if (c.scoring.length >= 5) c.x *= 1.5; } },
+    idol:     { r: 2, g: '♆', n: 'Furnace Idol',     d: 'Burn never fades' },
+    house:    { r: 2, g: '⌂', n: 'House Edge',       d: '×1.75 Mult on hands of 5 scored cards', on: c => { if (c.scoring.length >= 5) c.mult *= 1.75; } },
+    // Fused from two others. Never offered.
+    mirrors:  { r: 3, from: ['twins', 'mirror'], g: '❖', n: 'Hall of Mirrors', d: 'Every card in a Pair or Two Pair scores twice, and Pairs also deal their Ward as damage' },
+    boiler:   { r: 3, from: ['tar', 'idol'], g: '♨', n: 'Boiler Heart', d: 'Burn never fades. +1 chip for every 2 Burn on your target', on: (c, G) => { c.chips += Math.floor((G.fight.enemies[G.fight.target]?.burn || 0) / 2); } },
+    spiral:   { r: 3, from: ['finger', 'ladder'], g: '§', n: 'Spiral Stair', d: 'Straights need only 3 cards and have ×2 Mult. Flushes need 4', on: c => { if (c.type === 'straight' || c.type === 'sflush') c.mult *= 2; } },
+    maiden:   { r: 3, from: ['plate', 'keel'], g: '⚙', n: 'Iron Maiden', d: 'Scored ♦ give 5 more Ward, and all Ward a hand gives is also dealt as damage', card: (c, k) => { if (k.s === 'D') c.dia += 5; } },
+    ballroom: { r: 3, from: ['court', 'crown'], g: '♕', n: 'Drowned Court', d: 'Scored J, Q and K give +6 chips. ×1.25 Mult for each one left in hand', card: (c, k) => { if (k.r > 10 && k.r < 14) c.chips += 6; }, on: c => { c.mult *= 1.25 ** c.held.filter(k => k.r > 10 && k.r < 14).length; } },
+    loaded:   { r: 3, from: ['house', 'wheel'], g: '⚄', n: 'Loaded Table', d: 'Called chains need one less step and pay one more time over. ×1.75 Mult on 5 scored cards', on: c => { if (c.scoring.length >= 5) c.mult *= 1.75; } },
+    midnight: { r: 3, from: ['bell', 'candle'], g: '☽', n: 'Midnight Service', d: 'Your first hand each turn is worth two steps of the chain and draws 1 more card' },
+    second:   { r: 3, from: ['rosary', 'cork'], g: '❥', n: 'Second Heart', d: 'Every hand heals 2. Once on each deck, rise from death with half HP', on: c => { c.heal += 2; } },
   };
-  const RARITY = ['Common', 'Uncommon', 'Rare'];
-  const PRICE = [45, 70, 105];
+  const FUSED = Object.keys(CHARMS).filter(k => CHARMS[k].from);
+  const RARITY = ['Common', 'Uncommon', 'Rare', 'Fused'];
+  const PRICE = [45, 70, 105, 180];
 
   // Moves cycle in order and are shown a turn ahead.
   const FOES = {
-    crab:     { n: 'Brine Crab',         hp: 265,  trait: 'shell', moves: [{ n: 'Pinch', atk: 21 }, { n: 'Shell Up', ward: 40, atk: 11 }, { n: 'Crush', atk: 31 }] },
-    gull:     { n: 'Ragged Gull',        hp: 145,   trait: 'thief', moves: [{ n: 'Peck', atk: 7, x: 2 }, { n: 'Snatch', atk: 8, snag: 1 }] },
-    jelly:    { n: 'Lamp Jelly',         hp: 175,   trait: 'sting', moves: [{ n: 'Numb', atk: 8, chill: 2 }, { n: 'Sting', atk: 17 }] },
-    hand:     { n: 'Drowned Deckhand',   hp: 295,  trait: 'frenzy', moves: [{ n: 'Haul', atk: 20 }, { n: 'Shanty', rage: 4 }, { n: 'Flail', atk: 13, x: 2 }] },
-    figure:   { n: 'The Figurehead',     hp: 640,  rule: 'proud', moves: [{ n: 'Ram', atk: 31 }, { n: 'Creak', ward: 65, rage: 4 }, { n: 'Splinter', atk: 15, x: 2 }] },
-    harbour:  { n: 'The Harbourmaster',  hp: 1145,  rule: 'repeat', moves: [{ n: 'Toll', atk: 34 }, { n: 'Impound', atk: 20, snag: 1, junk: 1 }, { n: 'Chain', atk: 17, x: 2 }, { n: 'Closing Time', rage: 5, ward: 70 }], moves2: [{ n: 'Final Notice', atk: 45 }, { n: 'Chain', atk: 18, x: 2, chill: 1 }] },
-    eel:      { n: 'Cable Eel',          hp: 755,  trait: 'charge', moves: [{ n: 'Arc', atk: 16, x: 3 }, { n: 'Charge', rage: 5 }, { n: 'Lash', atk: 46 }] },
-    angler:   { n: 'Parlour Angler',     hp: 885,  trait: 'drain', moves: [{ n: 'Lure', atk: 29, mute: 1 }, { n: 'Bite', atk: 58 }] },
-    mimic:    { n: 'Lost Luggage',       hp: 830,  trait: 'swallow', moves: [{ n: 'Latch', ward: 110, atk: 20 }, { n: 'Swallow', atk: 64 }, { n: 'Spill', atk: 32, junk: 2 }] },
-    bellman:  { n: 'Bellman',            hp: 545,  trait: 'service', moves: [{ n: 'Ring', atk: 23, chill: 2 }, { n: 'Service', rage: 5 }, { n: 'Toll', atk: 38 }] },
-    chandel:  { n: 'The Chandelier',     hp: 2030,  rule: 'small', moves: [{ n: 'Glare', atk: 35, mute: 1 }, { n: 'Shards', atk: 19, x: 3 }, { n: 'Swing', atk: 70 }] },
-    widow:    { n: 'The Lantern Widow',  hp: 3770, rule: 'grief', moves: [{ n: 'Dim', atk: 41, mute: 1 }, { n: 'Keening', atk: 20, x: 3 }, { n: 'Veil', ward: 210, rage: 7 }, { n: 'Embrace', atk: 75 }], moves2: [{ n: 'Lights Out', atk: 49, mute: 1, chill: 1 }, { n: 'Embrace', atk: 81 }] },
-    dealer:   { n: 'Croupier',           hp: 1905,  trait: 'rake', moves: [{ n: 'Rake', atk: 51, mute: 1 }, { n: 'Bad Deal', atk: 46, junk: 2 }, { n: 'Collect', atk: 92 }] },
-    diver:    { n: 'Hollow Diver',       hp: 2295,  trait: 'suit', moves: [{ n: 'Brace', ward: 255, atk: 32 }, { n: 'Boot', atk: 95 }, { n: 'Drag Down', atk: 32, x: 3 }] },
-    squid:    { n: 'Ink Croaker',        hp: 1570,  trait: 'ink', moves: [{ n: 'Ink', atk: 41, chill: 2 }, { n: 'Coil', atk: 23, x: 3 }] },
-    shark:    { n: 'Loan Shark',         hp: 2015,  trait: 'greed', moves: [{ n: 'Circle', rage: 10, ward: 95 }, { n: 'Interest', atk: 46, x: 2 }, { n: 'Foreclose', atk: 100 }] },
-    pit:      { n: 'The Pit Boss',       hp: 5320, rule: 'count', moves: [{ n: 'Watch', atk: 59, snag: 1 }, { n: 'Break Fingers', atk: 38, x: 3 }, { n: 'Raise', rage: 10, ward: 240 }, { n: 'Throw Out', atk: 119 }] },
-    fathom:   { n: 'The House',          hp: 7920, rule: 'most', moves: [{ n: 'Shuffle', atk: 65, junk: 2 }, { n: 'Cut', atk: 41, x: 3 }, { n: 'Marked Deck', atk: 70, mute: 1 }, { n: 'House Rules', ward: 415, rage: 12 }, { n: 'Call', atk: 130 }], moves2: [{ n: 'All In', atk: 142 }, { n: 'Undertow', atk: 46, x: 3, chill: 2 }, { n: 'Marked Deck', atk: 84, mute: 1 }] },
+    crab:     { n: 'Brine Crab',         hp: 1910,  trait: 'shell', moves: [{ n: 'Pinch', atk: 36 }, { n: 'Shell Up', ward: 290, atk: 19 }, { n: 'Crush', atk: 53 }] },
+    gull:     { n: 'Ragged Gull',        hp: 1045,   trait: 'flit', moves: [{ n: 'Peck', atk: 12, x: 2 }, { n: 'Snatch', atk: 14, snag: 1 }] },
+    jelly:    { n: 'Lamp Jelly',         hp: 1260,   trait: 'sting', moves: [{ n: 'Numb', atk: 14, chill: 2 }, { n: 'Sting', atk: 29 }] },
+    hand:     { n: 'Drowned Deckhand',   hp: 2125,  trait: 'brawl', moves: [{ n: 'Haul', atk: 34 }, { n: 'Shanty', rage: 4 }, { n: 'Flail', atk: 22, x: 2 }] },
+    figure:   { n: 'The Figurehead',     hp: 4610,  rule: 'proud', moves: [{ n: 'Ram', atk: 53 }, { n: 'Creak', ward: 470, rage: 4 }, { n: 'Splinter', atk: 26, x: 2 }] },
+    harbour:  { n: 'The Harbourmaster',  hp: 5935,  rule: 'closed', moves: [{ n: 'Toll', atk: 58 }, { n: 'Impound', atk: 34, snag: 1, junk: 1 }, { n: 'Chain', atk: 29, x: 2 }, { n: 'Closing Time', rage: 5, ward: 505 }], moves2: [{ n: 'Final Notice', atk: 76 }, { n: 'Chain', atk: 31, x: 2, chill: 1 }] },
+    eel:      { n: 'Cable Eel',          hp: 4910,  trait: 'charge', moves: [{ n: 'Arc', atk: 34, x: 3 }, { n: 'Charge', rage: 5 }, { n: 'Lash', atk: 97 }] },
+    angler:   { n: 'Parlour Angler',     hp: 5750,  trait: 'drain', moves: [{ n: 'Lure', atk: 61, mute: 1 }, { n: 'Bite', atk: 122 }] },
+    mimic:    { n: 'Lost Luggage',       hp: 5395,  trait: 'swallow', moves: [{ n: 'Latch', ward: 715, atk: 42 }, { n: 'Swallow', atk: 134 }, { n: 'Spill', atk: 67, junk: 2 }] },
+    bellman:  { n: 'Bellman',            hp: 3540,  trait: 'service', moves: [{ n: 'Ring', atk: 48, chill: 2 }, { n: 'Service', rage: 5 }, { n: 'Toll', atk: 80 }] },
+    chandel:  { n: 'The Chandelier',     hp: 13195,  rule: 'small', moves: [{ n: 'Glare', atk: 74, mute: 1 }, { n: 'Shards', atk: 40, x: 3 }, { n: 'Swing', atk: 147 }] },
+    widow:    { n: 'The Lantern Widow',  hp: 18380, rule: 'grief', moves: [{ n: 'Dim', atk: 86, mute: 1 }, { n: 'Keening', atk: 42, x: 3 }, { n: 'Veil', ward: 1365, rage: 7 }, { n: 'Embrace', atk: 158 }], moves2: [{ n: 'Lights Out', atk: 103, mute: 1, chill: 1 }, { n: 'Embrace', atk: 170 }] },
+    dealer:   { n: 'Croupier',           hp: 12380,  trait: 'rake', moves: [{ n: 'Rake', atk: 122, mute: 1 }, { n: 'Bad Deal', atk: 110, junk: 2 }, { n: 'Collect', atk: 221 }] },
+    diver:    { n: 'Hollow Diver',       hp: 14920,  trait: 'suit', moves: [{ n: 'Brace', ward: 1660, atk: 77 }, { n: 'Boot', atk: 228 }, { n: 'Drag Down', atk: 77, x: 3 }] },
+    squid:    { n: 'Ink Croaker',        hp: 8165,  trait: 'ink', moves: [{ n: 'Ink', atk: 78, chill: 2 }, { n: 'Coil', atk: 44, x: 3 }] },
+    shark:    { n: 'Loan Shark',         hp: 13100,  trait: 'stakes', moves: [{ n: 'Circle', rage: 10, ward: 620 }, { n: 'Interest', atk: 110, x: 2 }, { n: 'Foreclose', atk: 240 }] },
+    pit:      { n: 'The Pit Boss',       hp: 34580, rule: 'count', moves: [{ n: 'Watch', atk: 142, snag: 1 }, { n: 'Break Fingers', atk: 91, x: 3 }, { n: 'Raise', rage: 10, ward: 1560 }, { n: 'Throw Out', atk: 286 }] },
+    fathom:   { n: 'The House',          hp: 41185, rule: 'most', moves: [{ n: 'Shuffle', atk: 156, junk: 2 }, { n: 'Cut', atk: 98, x: 3 }, { n: 'Marked Deck', atk: 168, mute: 1 }, { n: 'House Rules', ward: 2700, rage: 12 }, { n: 'Call', atk: 312 }], moves2: [{ n: 'All In', atk: 341 }, { n: 'Undertow', atk: 110, x: 3, chill: 2 }, { n: 'Marked Deck', atk: 202, mute: 1 }] },
   };
   const RULES = {
     small: 'Hands with fewer than 3 scoring cards are halved.',
-    repeat: 'Repeating a hand type in the same turn halves it.',
+    closed: 'Hand types you played last turn are halved.',
     most: 'It has studied you. Your most-played hand type is halved.',
     proud: 'It scorns low cards. Your 7s, 8s and 9s give no chips.',
     grief: 'Hands that score no red card are halved.',
     count: 'Scoring the same number of cards twice in a row is halved.',
   };
   const TRAITS = {
-    shell: 'Your first hand each turn deals it half damage.',
-    thief: 'Hits that get past your Ward steal gold. Kill it to get it back.',
-    sting: 'Each hand that hits it costs you 2 HP.',
-    frenzy: 'Gains 5 Rage when it drops below half HP.',
-    charge: 'Gains 2 Rage each time you discard.',
+    shell: 'Takes half damage until you break it.',
+    flit: 'Takes half damage from hands below chain ×2.',
+    sting: 'Each hand that hits it costs you 3 HP.',
+    brawl: 'Your Ward blocks only half of its hits.',
+    charge: 'Gains 4 Rage each time you discard.',
     drain: 'Heals for twice the damage that gets past your Ward.',
-    swallow: 'Eats a card from your hand each turn, up to 3. Kill it to get them back.',
-    service: 'Heals every other foe by 8% each turn.',
-    rake: 'Your hands have 1 less Mult.',
-    suit: 'Keeps its Ward between turns.',
+    swallow: 'Each turn it eats the highest card left in your hand, up to 3. Kill it to get them back.',
+    service: 'Heals every other foe by 12% each turn, unless broken.',
+    rake: 'Takes a cut: your chain pays one step less.',
+    suit: 'Keeps its Ward between turns. Breaking it destroys the Ward.',
     ink: 'Mutes the suit of the first card you scored last.',
-    greed: 'Hits for 1 more per 12 gold you hold, up to 15.',
+    stakes: 'Takes half damage unless you have called a chain this turn.',
   };
+  const WARY = ['two', 'trips', 'straight', 'flush', 'full'];
+  // Which hand breaks a foe, drawn each turn. Repeats make a hand more likely.
+  const NEEDS = [['pair', 'two', 'two', 'trips', 'trips', 'straight'], ['pair', 'two', 'trips', 'trips', 'straight', 'straight', 'flush'], ['two', 'trips', 'trips', 'straight', 'straight', 'flush', 'full']];
 
   const ACTS = [
     { n: 'The Promenade', intro: 'Deckchairs drift against the ceiling of the dark. The dance band is still playing somewhere forward, slightly slow.',
@@ -123,8 +140,8 @@ const Engine = (() => {
 
   const RUNNERS = {
     gambler: { n: 'Jack Vane, the Gambler', d: 'He would not leave the table. A clean 32-card deck, sevens to aces.', hp: 75, charms: [], suits: 'SCHD', unlock: '' },
-    stoker:  { n: 'Nell Pike, the Stoker', d: 'She heard the hull go and said nothing. Double clubs, no spades. Starts with Tar Lamp.', hp: 95, charms: ['tar'], suits: 'CCHD', unlock: 'Beat the Harbourmaster' },
-    warden:  { n: 'Orrin Cade, the Warden', d: 'He locked the lower gates. Double diamonds, no clubs. Starts with Spiked Keel.', hp: 42, charms: ['keel'], suits: 'SHDD', unlock: 'Beat the Lantern Widow' },
+    stoker:  { n: 'Nell Pike, the Stoker', d: 'She heard the hull go and said nothing. Double clubs, no spades. Starts with Tar Lamp.', hp: 50, charms: ['tar'], suits: 'CCHD', unlock: 'Beat the Harbourmaster' },
+    warden:  { n: 'Orrin Cade, the Warden', d: 'He locked the lower gates. Double diamonds, no clubs. Starts with Spiked Keel.', hp: 45, charms: ['keel'], suits: 'SHDD', unlock: 'Beat the Lantern Widow' },
   };
 
   const EVENTS = [
@@ -177,8 +194,6 @@ const Engine = (() => {
   const has = (G, k) => G.charms.some(c => c.k === k);
   const heal = (G, n) => { G.hp = Math.min(G.maxHp, G.hp + n); };
   const hurt = (G, n) => { G.hp = Math.max(1, G.hp - n); }; // events never kill
-  const side = (c, k, n) => { c[isBlack(k) ? 'black' : 'red'] += n; };
-  const spread = (c, n) => { const b = c.scoring.length ? c.scoring.filter(isBlack).length / c.scoring.length : 0; if (c.scoring.length) { c.black += n * b; c.red += n * (1 - b); } };
   const cardOf = (G, id) => G.deck.find(c => c.id === id) || G.fight.junk.find(c => c.id === id);
   const addCard = (G, c) => { G.deck.push({ ...c, id: G.nextId++ }); };
   const favourite = G => Object.keys(G.counts).sort((a, b) => G.counts[b] - G.counts[a])[0];
@@ -189,21 +204,30 @@ const Engine = (() => {
   }
   function rollChart(G) { return any(G, ['high', 'pair', 'pair', 'two', 'two', 'trips', 'trips', 'straight', 'straight', 'full', 'full', 'flush', 'flush', 'quads', 'sflush']); }
   function rollCharms(G, n, minRarity = 0) {
-    const out = [];
+    const out = [], spent = new Set(G.charms.flatMap(c => CHARMS[c.k].from || []));
     while (out.length < n) {
-      const x = rnd(G), want = Math.max(minRarity, x < .58 ? 0 : x < .88 ? 1 : 2);
-      const free = Object.keys(CHARMS).filter(k => !has(G, k) && !out.includes(k));
-      const pool = free.filter(k => CHARMS[k].r === want);
+      const x = rnd(G), y = rnd(G), want = Math.max(minRarity, x < .58 ? 0 : x < .88 ? 1 : 2);
+      const free = Object.keys(CHARMS).filter(k => CHARMS[k].r < 3 && !has(G, k) && !out.includes(k) && !spent.has(k));
       if (!free.length) break;
-      out.push(any(G, pool.length ? pool : free));
+      const partners = free.filter(k => CHARMS[k].r >= minRarity && FUSED.some(f => CHARMS[f].from.includes(k) && CHARMS[f].from.some(o => o !== k && has(G, o))));
+      const pool = free.filter(k => CHARMS[k].r === want);
+      out.push(any(G, y < .3 && partners.length ? partners : pool.length ? pool : free)); // leans toward finishing a fusion
     }
     return out;
   }
+  const canFuse = G => ['fight', 'over', 'title'].includes(G.screen) ? [] : FUSED.filter(f => CHARMS[f].from.every(k => has(G, k)));
+  function fuse(G, f) {
+    if (!canFuse(G).includes(f)) return false;
+    const at = Math.min(...CHARMS[f].from.map(k => G.charms.findIndex(c => c.k === k)));
+    G.charms[at] = { k: f, n: 0 }; G.charms = G.charms.filter(c => !CHARMS[f].from.includes(c.k));
+    return true;
+  }
+  function shift(G, i, by) { const j = i + by; if (!G.charms[i] || !G.charms[j] || G.screen === 'over') return false; [G.charms[i], G.charms[j]] = [G.charms[j], G.charms[i]]; return true; }
 
   /* ---------- run and map ---------- */
   function newRun(runner = 'gambler', depth = 0, seed = Date.now() | 0, past = {}) {
     const R = RUNNERS[runner];
-    const G = { v: 2, past, truths: [], flags: {}, rng: seed, runner, depth, act: 0, hp: R.hp, maxHp: R.hp, gold: 40, deck: [], charms: [], nextId: 1, removals: 0,
+    const G = { v: 3, past, truths: [], flags: {}, rng: seed, runner, depth, act: 0, hp: R.hp, maxHp: R.hp, gold: 40, deck: [], charms: [], nextId: 1, removals: 0,
       levels: Object.fromEntries(Object.keys(HANDS).map(k => [k, 1])), counts: {}, stats: { best: 0, bestHand: '', kills: 0, floors: 0 }, screen: 'scene', scene: { id: 'wake', said: false } };
     for (const s of R.suits) for (const r of RANKS) addCard(G, { r, s, e: null });
     R.charms.forEach(k => gainCharm(G, k));
@@ -265,7 +289,7 @@ const Engine = (() => {
   }
 
   /* ---------- poker ---------- */
-  function evaluate(cards, need = 5) {
+  function evaluate(cards, need = 5, run3 = need) {
     const cs = cards.filter(c => c.r);
     if (!cs.length) return { type: 'high', scoring: [] };
     const by = {};
@@ -275,7 +299,7 @@ const Engine = (() => {
     let flush = null, straight = null;
     for (const s of SUITS) { const f = cs.filter(c => c.s === s || c.e === 'veil'); if (f.length >= need && f.length > (flush?.length || 0)) flush = f; }
     const one = r => by[r === 6 ? 14 : r]?.[0]; // the ace also sits below the seven
-    for (let lo = 6, run = []; lo <= 15; lo++) { if (one(lo)) run.push(one(lo)); else { if (run.length >= need) straight = run; run = []; } }
+    for (let lo = 6, run = []; lo <= 15; lo++) { if (one(lo)) run.push(one(lo)); else { if (run.length >= run3) straight = run; run = []; } }
     const res = (type, sc) => ({ type, scoring: cards.filter(c => sc.includes(c)) });
     if (n0 >= 5) return res('five', g[0]);
     if (flush && straight) return res('sflush', [...flush, ...straight]);
@@ -289,66 +313,113 @@ const Engine = (() => {
     return res('high', g[0]);
   }
 
+  // What a hand at this step of the chain pays, given the call and the foes.
+  function paysAt(G, chain) {
+    const B = G.fight, made = !!B.call && chain >= B.call - (has(G, 'wheel') || has(G, 'loaded') ? 1 : 0);
+    const step = alive(G).some(e => FOES[e.k].trait === 'rake') ? Math.max(1, chain - 1) : chain;
+    return !B.call ? step : made ? step * (CALLS[B.call] + has(G, 'loaded')) : 1;
+  }
+  function chainFor(G, type) {
+    const B = G.fight, raised = type !== 'high' && ORDER.indexOf(type) > B.peak;
+    if (!raised) return { raised, chain: 1, pays: 1 };
+    const chain = B.chain + (!B.chain && has(G, 'midnight') ? 2 : 1);
+    return { raised, chain, pays: paysAt(G, chain) };
+  }
+  const handOf = (G, cards) => evaluate(cards, has(G, 'finger') || has(G, 'spiral') ? 4 : 5, has(G, 'spiral') ? 3 : undefined);
+
   // Deterministic, so the UI preview is always exactly what the hand will do.
   function score(G, cards) {
-    const B = G.fight, { type, scoring } = evaluate(cards, has(G, 'finger') ? 4 : 5);
-    const h = HANDS[type], lv = G.levels[type] - 1;
-    const c = { type, scoring, played: cards, held: B.hand.map(id => cardOf(G, id)).filter(k => !cards.includes(k)),
-      black: 0, red: 0, mult: h.m + lv * h.lm, x: 1, burn: 0, heal: 0, gold: 0, halved: false, steps: [] };
-    const foes = B.enemies.filter(e => e.hp > 0).map(e => FOES[e.k]), rules = foes.map(f => f.rule);
-    if (foes.some(f => f.trait === 'rake')) c.mult = Math.max(1, c.mult - 1);
-    spread(c, h.c + lv * h.lc);
-    const step = who => c.steps.push({ ...who, black: c.black, red: c.red, mult: c.mult * c.x });
+    const B = G.fight, { type, scoring } = handOf(G, cards), h = HANDS[type], lv = G.levels[type] - 1, rules = alive(G).map(e => FOES[e.k].rule);
+    const c = { type, scoring, played: cards, held: B.hand.map(id => cardOf(G, id)).filter(k => !cards.includes(k)), ...chainFor(G, type),
+      chips: h.c + lv * h.lc, mult: h.m + lv * h.lm, x: 1, dia: 0, burn: 0, heal: 0, gold: 0, halved: false, steps: [] };
+    const step = who => c.steps.push({ ...who, chips: c.chips, mult: c.mult * c.x });
     step({});
     scoring.forEach((k, i) => {
       if (k.s === B.mute) return step({ id: k.id, muted: true });
-      const times = 1 + (k.e === 'echo') + (i === 0 && has(G, 'mirror')) + (k.r <= 9 && has(G, 'company'));
+      const times = 1 + (k.e === 'echo') + (i === 0 && has(G, 'mirror') ? 2 : 0) + (k.r <= 9 && has(G, 'company')) + ((type === 'pair' || type === 'two') && has(G, 'mirrors'));
       for (let t = 0; t < times; t++) {
-        side(c, k, (k.r < 10 && rules.includes('proud') ? 0 : pips(k)) + (k.s === 'S' || k.s === 'D' ? 3 : 0) + (k.e === 'keen' ? 8 : 0));
+        c.chips += (k.r < 10 && rules.includes('proud') ? 0 : pips(k)) + (k.s === 'S' ? 4 : 0) + (k.e === 'keen' ? 8 : 0);
         if (k.s === 'C') c.burn += 3;
         if (k.s === 'H') c.heal += 1;
+        if (k.s === 'D') c.dia += 3;
         if (k.e === 'fever') c.mult += 1;
-        if (k.e === 'glass') c.x *= 1.5;
+        if (k.e === 'glass') c.mult *= 1.5;
         if (k.e === 'gild') c.gold += 3;
         G.charms.forEach(m => CHARMS[m.k].card?.(c, k));
         step({ id: k.id });
       }
     });
-    if (scoring.length) for (const hook of ['add', 'mul']) G.charms.forEach(m => {
-      const was = [c.black, c.red, c.mult, c.x].join();
-      CHARMS[m.k][hook]?.(c, G, m);
-      if ([c.black, c.red, c.mult, c.x].join() !== was) step({ charm: m.k });
+    if (scoring.length) G.charms.forEach(m => {
+      const was = c.chips + ',' + c.mult;
+      CHARMS[m.k].on?.(c, G);
+      if (c.chips + ',' + c.mult !== was) step({ charm: m.k });
     });
-    if ((rules.includes('small') && scoring.length < 3) || (rules.includes('repeat') && B.typesThisTurn.includes(type)) || (rules.includes('most') && B.marked === type)
-      || (rules.includes('grief') && !scoring.some(k => k.s === 'H' || k.s === 'D')) || (rules.includes('count') && B.lastCount === scoring.length)) {
+    if ((rules.includes('small') && scoring.length < 3) || (rules.includes('closed') && B.closed.includes(type)) || (rules.includes('most') && B.marked === type)
+      || (rules.includes('grief') && scoring.every(isBlack)) || (rules.includes('count') && B.lastCount === scoring.length)) {
       c.x *= .5; c.halved = true; step({ rule: true });
     }
-    c.burn = Math.round(c.burn * c.mult * c.x);
-    c.def = Math.round(c.red * c.mult * c.x);
-    c.atk = Math.round(c.black * c.mult * c.x) + (has(G, 'keel') ? Math.round(c.def / 4) : 0);
+    if (c.pays > 1) { c.x *= c.pays; step({ chain: true }); }
+    const power = c.chips * c.mult * c.x;
+    c.burn = Math.round(c.burn * c.mult * c.x * .35);
+    c.def = Math.round(power * h.w + c.dia * c.mult * c.x * .5);
+    c.atk = Math.round(power * h.d);
+    if (h.surge) {
+      c.suit = SUITS.split('').sort((a, b) => scoring.filter(k => k.s === b && k.e !== 'veil').length - scoring.filter(k => k.s === a && k.e !== 'veil').length)[0];
+      if (c.suit === 'S') c.pierce = true;
+      if (c.suit === 'C') c.burn += Math.round(c.atk * .4);
+      if (c.suit === 'H') c.heal += 10;
+      if (c.suit === 'D') c.def += Math.round(c.atk * .5);
+    }
+    if (type === 'pair' && (has(G, 'twins') || has(G, 'mirrors'))) c.atk += c.def;
+    c.atk += has(G, 'maiden') ? c.def : has(G, 'keel') ? Math.round(c.def / 3) : 0;
     return c;
   }
 
+  // The best few ways to make each hand from the cards you can use, strongest first.
+  function options(G, each = 1) {
+    const B = G.fight, free = B.hand.filter(id => !B.locked.includes(id)).map(id => cardOf(G, id)).filter(c => c.r), by = {};
+    for (let m = 1; m < 1 << free.length; m++) {
+      let n = m, bits = 0; while (n) { n &= n - 1; bits++; }
+      if (bits > 5) continue;
+      const cards = free.filter((_, i) => m >> i & 1), t = handOf(G, cards);
+      if (t.scoring.length !== bits || (t.type === 'high' && B.jabbed)) continue;
+      (by[t.type] ??= []).push({ cards, rough: cards.reduce((a, c) => a + pips(c) + (c.e ? 9 : 0) + (c.s === 'S' ? 3 : 0), 0) });
+    }
+    return ORDER.filter(t => by[t]).flatMap(type => {
+      let list = by[type]; if (list.length > 12) list = list.sort((a, b) => b.rough - a.rough).slice(0, 12);
+      return list.map(({ cards }) => ({ type, ids: cards.map(c => c.id), s: score(G, cards) })).sort((a, b) => b.s.atk + b.s.def + b.s.burn - a.s.atk - a.s.def - a.s.burn).slice(0, each);
+    });
+  }
+
   /* ---------- fights ---------- */
-  const maxPlays = G => 2 + has(G, 'wheel');
-  const maxDiscards = G => 2 + has(G, 'lung') - has(G, 'wheel');
-  const handSize = G => 8 + has(G, 'pocket') - has(G, 'wheel');
-  const baseWard = G => has(G, 'coat') ? 8 * 2 ** G.act : 0;
+  const maxDiscards = G => 2 + has(G, 'lung');
+  const handSize = G => 8 + has(G, 'pocket');
   const alive = G => G.fight.enemies.filter(e => e.hp > 0);
   function intent(e) { const F = FOES[e.k], list = F.moves2 && e.hp <= e.maxHp / 2 ? F.moves2 : F.moves; return list[e.m % list.length]; }
-  const hitOf = (G, e, m = intent(e)) => m.atk ? Math.round(m.atk * (1 + .07 * G.depth)) + e.rage + (FOES[e.k].trait === 'greed' ? Math.min(15, Math.floor(G.gold / 12)) : 0) : 0;
+  const hitOf = (G, e, m = intent(e)) => m.atk && !e.broken ? Math.round((Math.round(m.atk * (1 + .07 * G.depth)) + e.rage) * (e.weak ? .5 : 1)) : 0;
   const incoming = G => alive(G).reduce((n, e) => n + hitOf(G, e) * (intent(e).x || 1), 0);
+  const blockFrom = (ward, hit, e) => Math.min(ward, FOES[e.k].trait === 'brawl' ? Math.floor(hit / 2) : hit);
+  // HP you would lose if the turn ended now with this much Ward.
+  function threat(G, ward = G.fight.ward) {
+    let lost = 0;
+    for (const e of alive(G)) if (e.burn < e.hp) for (let n = 0, hit = hitOf(G, e); hit && n < (intent(e).x || 1); n++) { const b = blockFrom(ward, hit, e); ward -= b; lost += hit - b; }
+    return lost;
+  }
+  // Elites and bosses brace for a turn after being broken.
+  function newNeeds(G) { for (const e of alive(G)) { e.need = e.broken && G.fight.type !== 'fight' ? null : any(G, NEEDS[G.act]); e.wary = any(G, WARY.filter(t => t !== e.need)); e.broken = e.weak = false; } }
+  const breaks = (e, type) => !!e.need && !e.broken && (e.need === type || type === 'quads' || type === 'five' || (type === 'sflush' && (e.need === 'straight' || e.need === 'flush')));
 
   function startFight(G, kinds, type) {
-    const B = G.fight = { type, turn: 1, hand: [], disc: [], junk: [], draw: shuffle(G, G.deck.map(c => c.id)), ward: baseWard(G), plays: maxPlays(G), discards: maxDiscards(G),
-      locked: [], mute: null, typesThisTurn: [], handsPlayed: 0, discarded: 0, marked: favourite(G) || null, target: 0 };
-    B.enemies = kinds.map(k => { const hp = Math.round(FOES[k].hp * (1 + .12 * G.depth) * (k === 'fathom' ? 1 - .08 * G.truths.length + (G.flags.debt ? .1 : 0) : 1)); return { k, hp, maxHp: hp, ward: 0, rage: k === 'fathom' && G.flags.comfort ? 12 : 0, burn: 0, ate: [], loot: 0, mad: false, m: type === 'boss' ? 0 : int(G, 0, 2) }; });
-    drawUp(G);
+    const B = G.fight = { type, turn: 1, hand: [], disc: [], junk: [], draw: shuffle(G, G.deck.map(c => c.id)), ward: 0, discards: maxDiscards(G), chain: 0, peak: -1, call: null, acted: false, jabbed: false, closed: [], breaks: 0,
+      locked: [], mute: null, typesThisTurn: [], discarded: 0, marked: favourite(G) || null, target: 0 };
+    B.enemies = kinds.map(k => { const hp = Math.round(FOES[k].hp * (1 + .12 * G.depth) * (k === 'fathom' ? 1 - .08 * G.truths.length + (G.flags.debt ? .1 : 0) : 1)); return { k, hp, maxHp: hp, ward: 0, rage: k === 'fathom' && G.flags.comfort ? 12 : 0, burn: 0, ate: [], need: null, wary: null, broken: false, weak: false, m: type === 'boss' ? 0 : int(G, 0, 2) }; });
+    newNeeds(G);
+    drawCards(G, handSize(G));
     G.screen = 'fight';
   }
-  function drawUp(G) {
+  function drawCards(G, n) {
     const B = G.fight;
-    while (B.hand.length < handSize(G)) {
+    while (n-- > 0 && B.hand.length < MAX_HAND) {
       if (!B.draw.length) { if (!B.disc.length) break; B.draw = shuffle(G, B.disc); B.disc = []; }
       B.hand.push(B.draw.pop());
     }
@@ -357,61 +428,72 @@ const Engine = (() => {
     const B = G.fight;
     return G.screen === 'fight' && ids.length > 0 && ids.length <= 5 && new Set(ids).size === ids.length && ids.every(id => B.hand.includes(id) && !B.locked.includes(id));
   }
-  function slay(G, e) { e.hp = 0; G.stats.kills++; G.fight.disc.push(...e.ate); e.ate = []; G.gold += e.loot; e.loot = 0; G.charms.forEach(c => { if (c.k === 'tally') c.n++; }); }
+  function slay(G, e) { e.hp = 0; G.stats.kills++; G.fight.disc.push(...e.ate); e.ate = []; }
 
-  function enrage(e) { if (FOES[e.k].trait === 'frenzy' && !e.mad && e.hp <= e.maxHp / 2) { e.mad = true; e.rage += 5; } }
-  // Who a strike will hit and for how much. The preview and the real hand both use this. Overkill spills onto the next foe.
-  function forecast(G, atk) {
-    const B = G.fight, out = [], t = B.enemies[B.target]?.hp > 0 ? B.target : B.enemies.findIndex(e => e.hp > 0);
-    let left = atk;
-    for (const i of [t, ...B.enemies.keys()].filter((i, n, a) => a.indexOf(i) === n)) {
-      const e = B.enemies[i];
-      if (left < 1 || !(e?.hp > 0)) continue;
-      const k = FOES[e.k].trait === 'shell' && !B.typesThisTurn.length ? 2 : 1, hit = Math.floor(left / k);
-      const blocked = Math.min(e.ward, hit), dmg = Math.min(e.hp, hit - blocked);
-      left -= (blocked + dmg) * k;
-      out.push({ i, dmg, blocked, dead: dmg >= e.hp });
+  // Everything a scored hand will do to the foes. The preview and the real hand both use this. Overkill spills onto the next foe.
+  function forecast(G, c) {
+    const B = G.fight, hits = [], t = B.enemies[B.target]?.hp > 0 ? B.target : B.enemies.findIndex(e => e.hp > 0), all = HANDS[c.type].all;
+    const line = [t, ...B.enemies.keys()].filter((i, n, a) => a.indexOf(i) === n && B.enemies[i]?.hp > 0), broke = (all ? line : [t]).filter(i => breaks(B.enemies[i], c.type));
+    let left = c.atk;
+    for (const i of line) {
+      if (left < 1) break;
+      const e = B.enemies[i], T = FOES[e.k].trait, down = e.broken || broke.includes(i);
+      const k = (down ? 2 : e.wary === c.type ? .5 : T === 'shell' ? .5 : 1) * ((T === 'flit' && c.chain < 2) || (T === 'stakes' && !B.call) ? .5 : 1);
+      const hit = Math.floor((all ? c.atk : left) * k), blocked = c.pierce || (T === 'suit' && down) ? 0 : Math.min(e.ward, hit), dmg = Math.min(e.hp, hit - blocked);
+      if (!all) left -= (blocked + dmg) / k;
+      hits.push({ i, dmg, blocked, dead: dmg >= e.hp });
     }
-    return out;
+    return { target: t, hits, broke };
   }
 
+  function call(G, n) {
+    const B = G.fight;
+    if (G.screen !== 'fight' || B.acted || !(CALLS[n] || n === null)) return false;
+    B.call = n; return true;
+  }
   function play(G, ids) {
     const B = G.fight;
-    if (!usable(G, ids) || B.plays < 1) return null;
-    const cards = ids.map(id => cardOf(G, id)), c = score(G, cards), hits = [], shattered = [];
+    if (!usable(G, ids)) return null;
+    const cards = ids.map(id => cardOf(G, id)), c = score(G, cards), shattered = [];
+    if (!c.scoring.length || (c.type === 'high' && B.jabbed)) return null;
+    const { target, hits, broke } = forecast(G, c), first = B.enemies[target], opening = !B.chain;
+    B.target = target; B.acted = true;
     G.counts[c.type] = (G.counts[c.type] || 0) + 1;
-    B.handsPlayed++; B.plays--;
+    if (c.type === 'high') B.jabbed = true;
+    if (c.raised) { B.chain = c.chain; B.peak = ORDER.indexOf(c.type); }
+    B.typesThisTurn.push(c.type); B.lastCount = c.scoring.length; B.lastSuit = c.scoring[0].s;
     B.ward += c.def; heal(G, c.heal); G.gold += c.gold;
     if (c.atk > G.stats.best) { G.stats.best = c.atk; G.stats.bestHand = c.type; }
-    if (!(B.enemies[B.target]?.hp > 0)) B.target = B.enemies.findIndex(e => e.hp > 0);
-    const first = B.enemies[B.target];
-    const strike = forecast(G, c.atk);
-    B.typesThisTurn.push(c.type); B.lastCount = c.scoring.length; B.lastSuit = c.scoring[0]?.s;
+    G.stats.chain = Math.max(G.stats.chain || 0, B.chain);
+    for (const i of broke) { const e = B.enemies[i]; e.broken = true; B.breaks++; if (FOES[e.k].trait === 'suit') e.ward = 0; if (has(G, 'pawn')) G.gold += 7; }
     first.burn += c.burn;
+    if (c.type === 'trips') first.weak = true;
     let stung = 0;
-    for (const h of strike) {
+    for (const h of hits) {
       const e = B.enemies[h.i];
-      e.ward -= h.blocked; e.hp -= h.dmg; hits.push(h);
-      if (FOES[e.k].trait === 'sting') { stung += Math.min(2, G.hp - 1); hurt(G, 2); }
-      if (e.hp <= 0) slay(G, e); else enrage(e);
+      e.ward -= h.blocked; e.hp -= h.dmg;
+      if (FOES[e.k].trait === 'sting') { const was = G.hp; hurt(G, 3); stung += was - G.hp; }
+      if (e.hp <= 0) slay(G, e);
     }
     B.hand = B.hand.filter(id => !ids.includes(id));
+    const won = !alive(G).length, held = B.hand.length;
+    if (!won && c.raised) drawCards(G, DRAW + (opening && (has(G, 'bell') || has(G, 'midnight')) ? 1 : 0)); // before the played cards go back, so they cannot be drawn again at once
+    const drawn = B.hand.length - held;
     for (const k of cards) {
       if (k.e === 'glass' && c.scoring.includes(k) && k.s !== B.mute && G.deck.length > MIN_DECK && rnd(G) < .2) { G.deck = G.deck.filter(d => d !== k); shattered.push(k.id); }
       else B.disc.push(k.id);
     }
-    const won = !alive(G).length;
     if (won) win(G);
-    else { if (!(B.enemies[B.target].hp > 0)) B.target = B.enemies.findIndex(e => e.hp > 0); drawUp(G); }
-    return { score: c, hits, shattered, won, stung };
+    else if (!(first.hp > 0)) B.target = B.enemies.findIndex(e => e.hp > 0);
+    return { score: c, hits, broke, shattered, won, stung, drawn };
   }
   function discard(G, ids) {
     const B = G.fight;
     if (!usable(G, ids) || B.discards < 1) return false;
-    B.discards--; B.discarded += ids.length;
-    B.hand = B.hand.filter(id => !ids.includes(id)); B.disc.push(...ids);
-    alive(G).forEach(e => { if (FOES[e.k].trait === 'charge') e.rage += 2; });
-    drawUp(G);
+    B.discards--; B.discarded += ids.length; B.acted = true;
+    B.hand = B.hand.filter(id => !ids.includes(id));
+    drawCards(G, ids.length); B.disc.push(...ids);
+    alive(G).forEach(e => { if (FOES[e.k].trait === 'charge') e.rage += 4; });
     return true;
   }
 
@@ -425,22 +507,21 @@ const Engine = (() => {
       const i = B.enemies.indexOf(e);
       if (e.burn) {
         const dmg = Math.min(e.hp, e.burn);
-        e.hp -= dmg; e.burn = Math.floor(e.burn * (has(G, 'idol') ? .75 : .5));
+        e.hp -= dmg; if (!has(G, 'idol') && !has(G, 'boiler')) e.burn = Math.floor(e.burn / 2);
         log.push({ i, burn: dmg, dead: e.hp <= 0 });
         if (e.hp <= 0) { slay(G, e); continue; }
-        enrage(e);
       }
       const m = intent(e), hit = hitOf(G, e, m), act = { i, name: m.n, hits: [] }, trait = FOES[e.k].trait;
       e.ward = (trait === 'suit' ? e.ward : 0) + (m.ward || 0);
+      if (e.broken) { e.ward = 0; e.m++; log.push({ i, name: 'Broken', broken: true, hits: [] }); continue; }
       for (let n = 0; hit && n < (m.x || 1) && G.hp > 0; n++) {
-        const blocked = Math.min(B.ward, hit);
+        const blocked = blockFrom(B.ward, hit, e);
         B.ward -= blocked; G.hp -= hit - blocked;
         act.hits.push({ dmg: hit - blocked, blocked });
-        if (hit > blocked && trait === 'thief') { const take = Math.min(4, G.gold); G.gold -= take; e.loot += take; act.stole = (act.stole || 0) + take; }
         if (trait === 'drain') { const back = Math.min(e.maxHp - e.hp, (hit - blocked) * 2); e.hp += back; act.healed = (act.healed || 0) + back; }
       }
-      if (trait === 'service') for (const o of B.enemies) if (o !== e && o.hp > 0) { const back = Math.min(o.maxHp - o.hp, Math.round(o.maxHp * .08)); o.hp += back; (act.served ??= []).push({ i: B.enemies.indexOf(o), back }); }
-      if (trait === 'swallow' && e.ate.length < 3 && B.hand.length) { const id = any(G, B.hand); B.hand = B.hand.filter(h => h !== id); e.ate.push(id); act.ate = id; }
+      if (trait === 'service') for (const o of B.enemies) if (o !== e && o.hp > 0) { const back = Math.min(o.maxHp - o.hp, Math.round(o.maxHp * .12)); o.hp += back; (act.served ??= []).push({ i: B.enemies.indexOf(o), back }); }
+      if (trait === 'swallow' && e.ate.length < 3 && B.hand.length) { const id = [...B.hand].sort((a, b) => cardOf(G, b).r - cardOf(G, a).r)[0]; B.hand = B.hand.filter(h => h !== id); e.ate.push(id); act.ate = id; }
       if (trait === 'ink' && B.lastSuit) B.mute = B.lastSuit;
       if (m.rage) e.rage += m.rage;
       if (m.mute) B.mute = any(G, [...new Set(G.deck.map(c => c.s))]);
@@ -450,18 +531,21 @@ const Engine = (() => {
       e.m++;
       log.push(act);
       if (G.hp <= 0) {
-        if (!has(G, 'cork')) { G.hp = 0; G.killer = e.k; finish(G, false); return log; }
-        G.charms.splice(G.charms.findIndex(c => c.k === 'cork'), 1);
+        const again = has(G, 'second') && !G.flags['rose' + G.act];
+        if (!again && !has(G, 'cork')) { G.hp = 0; G.killer = e.k; finish(G, false); return log; }
+        if (again) G.flags['rose' + G.act] = true; else G.charms.splice(G.charms.findIndex(c => c.k === 'cork'), 1);
         G.hp = Math.ceil(G.maxHp / 2); act.cork = true;
       }
     }
     if (!alive(G).length) { win(G); return log; }
     B.turn++;
-    if (B.turn > 6) { alive(G).forEach(e => { e.rage += [4, 10, 24][G.act]; }); log.push({ tide: true }); }
-    B.plays = maxPlays(G); B.discards = Math.max(0, maxDiscards(G) - snag); B.ward = baseWard(G); B.typesThisTurn = [];
+    if (B.turn > 8) { alive(G).forEach(e => { e.rage += [4, 10, 24][G.act]; }); log.push({ tide: true }); }
+    B.discards = Math.max(0, maxDiscards(G) - snag); B.ward = has(G, 'coat') ? Math.floor(B.ward / 2) : 0;
+    B.closed = B.typesThisTurn; B.typesThisTurn = []; B.lastCount = 0; B.chain = 0; B.peak = -1; B.call = null; B.acted = B.jabbed = false;
+    newNeeds(G);
     B.marked = favourite(G) || null;
     if (!(B.enemies[B.target]?.hp > 0)) B.target = B.enemies.findIndex(e => e.hp > 0);
-    drawUp(G);
+    drawCards(G, handSize(G) - B.hand.length);
     B.locked = shuffle(G, [...B.hand]).slice(0, lock);
     return log;
   }
@@ -469,11 +553,10 @@ const Engine = (() => {
   function win(G) {
     const t = G.fight.type;
     if (t === 'boss' && G.act === ACTS.length - 1) return openScene(G, 'table');
-    let gold = t === 'boss' ? 70 : t === 'elite' ? int(G, 32, 42) : int(G, 16, 24);
-    if (has(G, 'pawn')) gold += Math.min(20, Math.floor(G.gold / 4));
+    const gold = t === 'boss' ? 70 : t === 'elite' ? int(G, 32, 42) : int(G, 16, 24);
     G.gold += gold;
     if (t === 'boss') heal(G, Math.round(G.maxHp * .5));
-    G.reward = { gold, items: [{ card: rollCard(G) }, { card: rollCard(G) }, { chart: rollChart(G) }], charms: t === 'boss' ? rollCharms(G, 3, 1) : t === 'elite' ? rollCharms(G, 2) : [], boss: t === 'boss' };
+    G.reward = { gold, items: [{ card: rollCard(G) }, { card: rollCard(G) }, { chart: rollChart(G) }], charms: t === 'boss' ? rollCharms(G, 3, 1) : t === 'elite' ? rollCharms(G, 2) : G.pos?.r === 0 ? rollCharms(G, 2) : [], boss: t === 'boss' };
     G.screen = 'reward';
   }
   function finish(G, ending) { G.won = !!ending; G.ending = ending || null; G.screen = 'over'; }
@@ -574,7 +657,7 @@ const Engine = (() => {
   }
   function pickCancel(G) { if (G.screen === 'pick') G.pick.back === 'map' ? toMap(G) : G.screen = G.pick.back; }
 
-  return { TRAITS, STORY, forecast, decide, moveOn, canDo, HANDS, MARKS, CHARMS, RARITY, FOES, RULES, ACTS, RUNNERS, EVENTS, SLOTS, MIN_DECK, SUITS, PAIRED, isBlack, pips, has, cardOf, evaluate, score, newRun, takeBoon, available, enter, startFight,
-    play, discard, endTurn, intent, hitOf, incoming, alive, maxPlays, takeReward, leave, buy, buyHeal, buyRemove, removeCost, sell, sellPrice, rest, choose, pickCard, pickCancel };
+  return { TRAITS, STORY, forecast, decide, moveOn, canDo, HANDS, MARKS, CHARMS, RARITY, FOES, RULES, ACTS, RUNNERS, EVENTS, SLOTS, MIN_DECK, SUITS, ORDER, CALLS, DRAW, FUSED, NEEDS, canFuse, fuse, shift, call, paysAt, options, threat, breaks, isBlack, pips, has, cardOf, evaluate, score, newRun, takeBoon, available, enter, startFight,
+    play, discard, endTurn, intent, hitOf, incoming, alive, takeReward, leave, buy, buyHeal, buyRemove, removeCost, sell, sellPrice, rest, choose, pickCard, pickCancel };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
