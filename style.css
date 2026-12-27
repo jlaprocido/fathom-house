@@ -71,7 +71,7 @@ button.card:hover { transform: translateY(-6px); }
 .foe { width: 264px; display: flex; flex-direction: column; align-items: center; padding: 6px; border-radius: 6px; text-align: center; }
 .foe.boss { width: 320px; }
 .foe canvas { width: min(116%, 27vh); aspect-ratio: 280 / 240; margin: -1.5vh -8% -1vh; pointer-events: none; } .foe .intent { position: relative; z-index: 1; }
-.foe.boss canvas { width: min(120%, 34vh); margin-top: -4.5vh; }
+.foe.boss canvas { width: min(120%, 33vh); margin-top: -4.5vh; }
 .foe.target .name::before, .foe.target .name::after { content: '◆'; color: var(--brass); font-size: 12px; margin: 0 8px; vertical-align: 2px; }
 .foe .name { font-weight: 700; font-size: 18px; margin-top: 2px; }
 .foe .rule { font-size: 14px; color: var(--strike); line-height: 1.2; text-wrap: balance; } .foe .name, .foe .rule { text-shadow: 0 1px 3px #000, 0 0 8px #000; }
@@ -224,3 +224,4 @@ dialog textarea { width: 100%; background: #0a1e24; color: var(--text); border: 
 .charm.r3, .offer.r3 { border-color: var(--coral); background: #47251f; } .recipe { display: block; color: var(--dim); } .recipe.ready { color: var(--strike); font-weight: 700; }
 @media (max-width: 720px) { .play { order: -1; } .chain { gap: 6px; } .chain li { min-width: 36px; font-size: 15px; padding: 4px; } .chain .btn { padding: 4px 9px; } .moves { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; } .move { flex: none; padding: 4px 9px; } .called { font-size: 13px; } .need { font-size: 13px; } .play .move[data-tip]::after { display: none; } }
 @media (max-width: 720px) { .hand { flex-wrap: nowrap; gap: 3px; } .hand .card { flex: 1 1 0; width: auto; max-width: 66px; height: 88px; } .hand .card b { left: 5px; } .hand .card s { right: 4px; font-size: 27px; } .hand .card em { font-size: 11px; overflow: hidden; } .tally .sum { display: none; } .tally .type { font-size: 17px; min-height: 38px; } .tally .out b { font-size: 19px; } .tally > div:nth-child(3) { grid-column: 1 / -1; } .stage { flex: none; } }
+.move small b { color: #ff9a85; } .move[aria-pressed=true] small b { color: #a52f22; }

@@ -16,7 +16,7 @@
 ## Why
 
 - **Hands are moves, and turns are combos.** A Pair guards, a Straight sweeps, a Full House hammers. Chain them from small to large and each one multiplies the next.
-- **Nothing is hidden.** Foes show their next move, the hand that breaks them and the rule that makes them dangerous, and the preview uses the same code as the real play.
+- **Nothing is hidden.** Foes show their next move, what breaks them and the rule that makes them dangerous, and the preview uses the same code as the real play.
 - **Somebody remembers.** Three characters, each with their own part in the sinking, and three endings that depend on what you chose to do about it.
 - **Nothing to install.** Plain HTML, CSS and JavaScript. It also runs from a double-clicked file, offline.
 
@@ -25,11 +25,11 @@
 | | |
 |---|---|
 | **Chain** | Play as many hands as your cards allow. Each one that ranks above the last raises the multiplier and draws 2 cards. |
-| **Break** | Every foe shows a hand that breaks it. A broken foe loses its turn and takes double damage. |
+| **Break** | Every foe shows what breaks it: a hand, or cards to score. A broken foe loses its turn and takes double damage. |
 | **Call** | Bet on a chain of 3 or 4 before you start. Make it for double or triple, miss it and your chain pays nothing extra. |
 | **Explore** | Three decks of branching rooms: fights, elites, shops, rests, events and a boss on each. |
 | **Build** | 31 charms that trigger left to right, 8 fusions between them, 6 card marks, levels for every hand type, and a deck you can add to, copy from or thin out. |
-| **Survive** | 18 foes, each with its own rule. The luggage eats your cards, the shark shrugs off anyone who has not placed a bet, the jellyfish stings you for every hand that touches it. |
+| **Survive** | 18 foes, each with its own rule. The luggage eats your cards, the shark shrugs you off until you win a bet, the angler wants your highest card, the jellyfish stings you for every hand that touches it. |
 | **Remember** | Seven story scenes, eleven events and three endings. Choices cost something now and change the last fight. |
 | **Return** | Three characters, two of them unlockable, and 8 extra depths of difficulty. |
 

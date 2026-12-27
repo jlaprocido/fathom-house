@@ -78,7 +78,7 @@ const SCREENS = {
       <canvas class="portrait" data-kind="fathom" aria-hidden="true"></canvas>
       <p class="dim" style="margin-top:18px">${meta.runs ? `${meta.runs} run${meta.runs === 1 ? '' : 's'}, ${meta.wins} won, best hand ${big(meta.best)} damage. ${meta.endings.length} of 3 endings found.` : ''}</p></div>
       <div class="right">${run ? '<button class="btn go" data-a="resume">Continue your run</button>' : ''}${cards}
-      ${meta.maxDepth ? `<div class="depth"><button class="btn" data-a="depth" data-v="-1" aria-label="Shallower">−</button><div><strong>Depth ${menu.depth}</strong><br><small class="dim">Foes have ${menu.depth * 12}% more HP and hit ${menu.depth * 7}% harder</small></div><button class="btn" data-a="depth" data-v="1" aria-label="Deeper">+</button></div>` : ''}
+      ${meta.maxDepth ? `<div class="depth"><button class="btn" data-a="depth" data-v="-1" aria-label="Shallower">−</button><div><strong>Depth ${menu.depth}</strong><br><small class="dim">Foes have ${menu.depth * 9}% more HP and hit ${menu.depth * 7}% harder</small></div><button class="btn" data-a="depth" data-v="1" aria-label="Deeper">+</button></div>` : ''}
       <button class="btn ${run ? '' : 'go'}" data-a="start">${run ? 'Abandon it and start a new run' : 'Take a seat'}</button><div class="row small"><button class="btn" data-a="help">How to play</button><button class="btn" data-a="key">Progress key</button>${calm.matches ? '' : '<button class="btn" data-a="intro">Watch intro</button>'}<button class="btn" data-a="motion">Motion: ${calm.matches ? 'reduced' : 'full'}</button><button class="btn" data-a="mute">Sound: ${meta.quiet ? 'off' : 'on'}</button></div></div></main>`;
   },
   scene() {
@@ -105,8 +105,8 @@ const SCREENS = {
     const foes = B.enemies.map((e, i) => {
       const F = FOES[e.k], m = E.intent(e), hit = E.hitOf(G, e), huge = B.type === 'boss' || F.rule === 'small' || e.k === 'pit';
       const loot = e.ate.length ? `${e.ate.length} eaten` : '', chips = [m.atk && `<span class="atk">${hit}${m.x ? ` × ${m.x}` : ''}</span>`, m.ward && `<span>Ward ${m.ward}</span>`, m.rage && `<span>Rage +${m.rage}</span>`, m.mute && '<span>Mutes a suit</span>', m.chill && `<span>Chills ${m.chill}</span>`, m.snag && '<span>−1 discard</span>', m.junk && `<span>${m.junk} barnacle${m.junk > 1 ? 's' : ''}</span>`].filter(Boolean).join('');
-      return `<button class="foe ${huge ? 'boss' : ''} ${e.broken ? 'broken' : ''} ${i === B.target ? 'target' : ''} ${e.hp <= 0 ? 'dead' : ''}" data-a="target" data-v="${i}" ${e.hp <= 0 ? 'disabled' : ''} title="${STORY.LORE[e.k]}" aria-label="Target ${F.n}, ${e.hp} HP, plans ${m.n}${hit ? ` for ${hit}${m.x ? ` times ${m.x}` : ''}` : ''}. ${e.broken ? 'Broken' : `${e.need ? 'Breaks to ' + HANDS[e.need].n + '. ' : ''}${e.wary ? 'Resists ' + HANDS[e.wary].n : ''}`}">
-        <div class="intent">${e.broken ? '<strong>Broken: loses its turn</strong>' : `<small>${m.n}</small>${chips}`}</div><canvas data-kind="${e.k}" aria-hidden="true"></canvas><div class="name">${F.n}</div>${e.broken ? '' : `<div class="need">${e.need ? `<span class="b">Break: ${HANDS[e.need].n}</span>` : '<span>Braced: cannot be broken</span>'}${e.wary ? `<span>Resists: ${HANDS[e.wary].n}</span>` : ''}</div>`}${F.rule || F.trait ? `<div class="rule">${E.RULES[F.rule] || E.TRAITS[F.trait]}${F.rule === 'most' && B.marked ? ` (${HANDS[B.marked].n})` : ''}</div>` : ''}
+      return `<button class="foe ${huge ? 'boss' : ''} ${e.broken ? 'broken' : ''} ${i === B.target ? 'target' : ''} ${e.hp <= 0 ? 'dead' : ''}" data-a="target" data-v="${i}" ${e.hp <= 0 ? 'disabled' : ''} title="${STORY.LORE[e.k]}" aria-label="Target ${F.n}, ${e.hp} HP, plans ${m.n}${hit ? ` for ${hit}${m.x ? ` times ${m.x}` : ''}` : ''}. ${e.broken ? 'Broken' : `${e.need ? 'Breaks to ' + E.needName(e.need) + '. ' : ''}${e.wary ? 'Resists ' + HANDS[e.wary].n : ''}`}">
+        <div class="intent">${e.broken ? '<strong>Broken: loses its turn</strong>' : `<small>${m.n}</small>${chips}`}</div><canvas data-kind="${e.k}" aria-hidden="true"></canvas><div class="name">${F.n}</div>${e.broken ? '' : `<div class="need">${e.need ? `<span class="b">Break: ${E.needName(e.need)}</span>` : '<span>Braced: cannot be broken</span>'}${e.wary ? `<span>Resists: ${HANDS[e.wary].n}</span>` : ''}</div>`}${F.rule || F.trait ? `<div class="rule">${E.RULES[F.rule] || E.TRAITS[F.trait]}${F.rule === 'most' && B.marked?.length ? ` (${[].concat(B.marked).map(h => HANDS[h].n).join(', ')})` : ''}</div>` : ''}
         <div class="bar"><i class="ghost" style="width:${pct(e.hp, e.maxHp)}%"></i><i class="fill" style="width:${pct(e.hp, e.maxHp)}%"></i><span>${big(e.hp)} / ${big(e.maxHp)}</span></div>
         <div class="status">${e.ward ? `<span class="w">Ward ${big(e.ward)}</span>` : ''}${e.burn ? `<span class="f">Burn ${big(e.burn)}</span>${e.weak ? '<span class="w">Staggered</span>' : ''}` : ''}${e.rage ? `<span class="r">Rage ${e.rage}</span>` : ''}${loot ? `<span>${loot}</span>` : ''}</div></button>`;
     }).join('');
@@ -118,7 +118,8 @@ const SCREENS = {
     const calls = B.call && B.acted ? `<span class="called">Called ${B.call}: pays ×${E.paysAt(G, B.call)} if you get there</span>`
       : B.acted ? '' : Object.keys(E.CALLS).map(n => `<button class="btn call" data-a="call" data-v="${n}" aria-pressed="${B.call === +n}" data-tip="Bet you will chain ${n} hands this turn. Until you do, your chain pays ×1. Once you do, it pays ${n === '3' ? 'double' : 'triple'}.">Call ${n}</button>`).join('');
     moves = E.options(G);
-    const ready = moves.map((o, i) => `<button class="move ${o.s.raised ? 'up' : ''}" data-a="move" data-v="${i}" data-tip="${HANDS[o.type].t}">${HANDS[o.type].n}<small>${HANDS[o.type].v} ${o.s.atk ? big(o.s.atk) : `+${big(o.s.def)}`}</small></button>`).join('');
+    const aim = o => E.forecast(G, o.s).hits[0], weak = o => o.s.halved || aim(o)?.half;
+    const ready = moves.map((o, i) => `<button class="move ${o.s.raised ? 'up' : ''}" data-a="move" data-v="${i}" data-tip="${HANDS[o.type].t}">${HANDS[o.type].n}<small>${HANDS[o.type].v} ${o.s.atk ? big(o.s.atk * (aim(o)?.k || 1)) : `+${big(o.s.def)}`}${weak(o) ? ' <b>weak</b>' : ''}</small></button>`).join('');
     return `${topbar()}<main class="fight act${G.act}"><section class="stage" aria-label="Enemies">${foes}</section><section class="table">
       <div class="tally"><div class="type" id="type" aria-live="polite"></div><div class="sum"><div class="k"><small>Chips</small><span id="chp"></span></div><div class="m"><small>Mult</small><span id="mul"></span></div></div>
         <div><div class="out"><span class="a">Damage <b id="atk"></b></span><span class="w">Ward <b id="def"></b></span></div></div>
@@ -199,16 +200,16 @@ function changes(screen) {
 function sync() {
   const B = G.fight, ids = [...sel], c = ids.length ? E.score(G, ids.map(i => E.cardOf(G, i))) : null;
   const seen = c && E.forecast(G, c), hits = seen?.hits || [], ok = c && !(c.type === 'high' && B.jabbed);
-  app.querySelectorAll('.move').forEach((el, i) => { el.classList.toggle('brk', E.breaks(B.enemies[B.target], moves[i].type)); el.setAttribute('aria-pressed', moves[i].ids.length === ids.length && moves[i].ids.every(id => sel.has(id))); });
+  app.querySelectorAll('.move').forEach((el, i) => { el.classList.toggle('brk', E.breaks(B.enemies[B.target], moves[i].s)); el.setAttribute('aria-pressed', moves[i].ids.length === ids.length && moves[i].ids.every(id => sel.has(id))); });
   app.querySelectorAll('.hand .card').forEach(el => el.classList.toggle('sel', sel.has(+el.dataset.id)));
   app.querySelectorAll('.foe').forEach((el, i) => {
     el.classList.toggle('target', i === B.target); el.classList.toggle('willbreak', !!seen?.broke.includes(i));
     const e = B.enemies[i], h = hits.find(h => h.i === i);
     el.querySelector('.fill').style.width = pct(e.hp - (h?.dmg || 0), e.maxHp) + '%';
   });
-  const notes = c ? [HANDS[c.type].v, `level ${G.levels[c.type]}`, c.pays > 1 && `chain ×${c.pays}`, c.halved && 'halved', seen.broke.length && 'BREAKS', c.type === 'trips' && 'staggers', c.burn && `burn ${big(c.burn)}`, c.heal && `heal ${c.heal}`, c.pierce && 'ignores Ward', !ok && 'one High Card a turn', ok && !c.raised && c.type !== 'high' && 'no chain, no draw'].filter(Boolean).join(', ') : '';
+  const notes = c ? [HANDS[c.type].v, `level ${G.levels[c.type]}`, c.pays > 1 && `chain ×${c.pays}`, (c.halved || hits.some(h => h.half)) && 'WEAK', seen.broke.length && 'BREAKS', c.type === 'trips' && 'staggers', c.burn && `burn ${big(c.burn)}`, c.heal && `heal ${c.heal}`, c.pierce && 'ignores Ward', !ok && 'one High Card a turn', ok && !c.raised && c.type !== 'high' && 'no chain, no draw'].filter(Boolean).join(', ') : '';
   $('#type').innerHTML = c ? `${HANDS[c.type].n} <small>${notes}</small>` : '<small>Pick cards, or a hand from the list</small>';
-  tally(c ? c.steps.at(-1) : { chips: 0, mult: 0 }, c?.atk || 0, c?.def || 0);
+  tally(c ? c.steps.at(-1) : { chips: 0, mult: 0 }, (c?.atk || 0) * (hits[0]?.k || 1), c?.def || 0);
   // Plays the hand on a copy, so stagger, breaks and kills all count.
   let after = G; if (ok) { after = structuredClone(G); E.play(after, ids); }
   const hit = E.incoming(G), net = after.screen === 'fight' ? E.threat(after) : 0;
@@ -274,12 +275,12 @@ async function playHand() {
     if (st.id) { const el = cardEl(st.id); els.forEach(e => e.classList.remove('hit')); el.classList.add('hit'); float(el, st.muted ? 'Muted' : said); sfx.tick(i++); }
     else if (st.charm) { const el = app.querySelector(`[data-charm="${st.charm}"]`); kick(el, 'pop'); float(el, said || 'Mult'); burst(el, 'spark', 8, 50); sfx.charm(i++); }
     else if (st.chain) { app.querySelectorAll('.chain li').forEach((l, n) => l.classList.toggle('on', n < S.chain)); kick($('.chain ol'), 'pop'); float($('.chain ol'), `Chain ×${S.pays}`, 'big'); burst($('.chain ol'), 'spark', 6 * S.chain, 60 + 20 * S.chain); sfx.charm(i + S.chain * 2); }
-    else if (st.rule) { toast('Halved by the house rules'); sfx.hurt(); }
+    else if (st.rule) { toast('Weakened by the house rules'); sfx.hurt(); }
     prev = st;
     await wait(st.id ? 150 : st.chain ? 420 : 240);
   }
   els.forEach(e => e.classList.remove('hit'));
-  tally(prev, S.atk, S.def);
+  tally(prev, S.atk * (r.hits[0]?.k || 1), S.def);
   await wait(180);
   const struck = foeEl(r.hits[0]?.i ?? G.fight.target);
   S.played.forEach((c, n) => { if (S.scoring.includes(c)) launch(els[n], S.atk ? struck : $('.me'), n * 45); });
@@ -366,7 +367,7 @@ function show(html) { dlg.innerHTML = html + '<div class="row"><button class="bt
 const HELP = `<h2>How to play</h2><ul>
   <li><strong>Each hand does something different.</strong> A Pair guards, Three of a Kind staggers, a Straight hits everyone, a Full House is one huge blow. The row above your cards lists every hand you can make now. Click one to pick its cards.</li>
   <li><strong>Chain them.</strong> Play as many hands as your cards allow. Each one that ranks above your best so far this turn raises the chain, multiplies its damage and Ward by ×1, ×2, ×3 and so on, and draws ${E.DRAW} cards. So start small and climb.</li>
-  <li><strong>Break them.</strong> Each foe shows the hand that breaks it. A broken foe loses its turn and takes double damage. It also shows a hand it resists, which does half. Elites and bosses brace for a turn after a break.</li>
+  <li><strong>Break them.</strong> Each foe shows what breaks it: a hand, or cards you must score. A broken foe loses its turn and takes double damage. It also shows a hand it resists, which does half. Elites and bosses brace for a turn after a break.</li>
   <li><strong>Call your shot.</strong> Before you play or discard, you can call a chain of 3 or 4. Until you reach it your chain pays nothing extra. Once you do, it pays double or triple.</li>
   <li>Suits add extras that grow with Mult: ♠ 4 more chips, ♣ Burn, ♦ Ward. ♥ heal 1 each. Burn hurts at the start of the foe's turn and then halves. Ward blocks this turn's attacks.</li>
   <li>Charms trigger left to right, so put + before ×. Click one to move it. Some pairs fuse into something stronger between fights: see Fusions in the menu.</li>

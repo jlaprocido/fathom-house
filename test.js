@@ -44,7 +44,7 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
   assert.equal(E.play(G, [9999]), null, 'cannot play a card you do not hold'); assert.equal(E.play(G, [G.fight.hand[0], G.fight.hand[0]]), null, 'cannot play a card twice');
 }
 { // chain: only a better hand raises it and draws
-  const G = fight('fathom'); G.fight.marked = null; const pay = () => G.fight.hand.length;
+  const G = fight('fathom'); G.fight.marked = []; const pay = () => G.fight.hand.length;
   let r = E.play(G, give(G, '7S 7H')); assert.deepEqual([r.score.chain, r.score.pays, r.drawn, pay()], [1, 1, 2, 8]);
   r = E.play(G, give(G, '8S 8H')); assert.deepEqual([r.score.pays, r.drawn, pay()], [1, 0, 6], 'an equal hand does not raise it');
   r = E.play(G, give(G, '9S 9H 9D')); assert.deepEqual([r.score.chain, r.score.pays, r.drawn], [2, 2, 2]);
@@ -60,9 +60,18 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
   let G = fight('crab'), e = G.fight.enemies[0]; const atk = read(G, '8S 8C 8H').atk;
   assert.equal(E.forecast(G, read(G, '8S 8C 8H')).hits[0].dmg, Math.floor(atk / 2), 'shell halves'); e.need = 'trips';
   assert.equal(E.play(G, give(G, '8S 8C 8H')).hits[0].dmg, atk * 2, 'until broken'); assert.equal(E.incoming(G), 0); G.hp = 50; E.endTurn(G); assert.equal(G.hp, 50, 'a broken foe does nothing');
-  G = fight('gull'); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 1 }).hits[0].dmg, 20); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 2 }).hits[0].dmg, 40);
-  G = fight('shark'); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 1 }).hits[0].dmg, 20); E.call(G, 3); assert.equal(E.forecast(G, { type: 'full', atk: 40, chain: 1 }).hits[0].dmg, 40);
-  G = fight('hand', 'jelly'); G.fight.enemies[0].hp = 10; assert.deepEqual(E.forecast(G, { type: 'full', atk: 100, chain: 1 }).hits.map(h => h.dmg), [10, 90], 'overkill spills');
+  G = fight('gull'); assert.equal(E.forecast(G, { type: 'full', scoring: [], atk: 40, chain: 1 }).hits[0].dmg, 10); assert.equal(E.forecast(G, { type: 'full', scoring: [], atk: 40, chain: 2 }).hits[0].dmg, 40);
+  G = fight('shark'); const bite = chain => E.forecast(G, { type: 'full', scoring: [], atk: 40, chain }).hits[0].dmg; assert.equal(bite(3), 10); E.call(G, 3); assert.deepEqual([bite(2), bite(3)], [10, 40]); G.fight.chain = 3; assert.equal(bite(1), 40, 'stays won over');
+  const opens = (need, str) => { const G = fight('hand'); G.fight.enemies[0].need = need; return E.forecast(G, read(G, str)).broke.length === 1; };
+  assert(opens('H2', '8H 8C 9H 9D') && !opens('H2', '8H 8C')); assert(opens('low', '8S 8C 8H') && !opens('low', '8S 8C') && !opens('low', '10S 10C 10H')); assert(opens('face', 'JS JC JH') && !opens('face', 'AS AC AH'));
+  const half = (foe, str) => { const G = fight(foe); return E.forecast(G, read(G, str)).hits[0].half; };
+  assert(half('mimic', '7S 8H 9D 10S JC') && !half('mimic', '8S 8C 8H'), 'luggage'); assert(half('bellman', '8S 8C 8H') && !half('bellman', '8S 8C 9H 9D'), 'bellman');
+  assert(half('squid', '8S 8C 8H') && !half('squid', '8S 8C 9S 9C'), 'squid');
+  G = fight('angler'); give(G, '8S 8C 8H AS AD AC'); const bait = str => E.forecast(G, E.score(G, C(str).map(k => G.deck.find(c => c.r === k.r && c.s === k.s)))).hits[0].half; assert(bait('8S 8C 8H') && !bait('AS AD AC'), 'angler');
+  G = fight('eel'); E.play(G, give(G, '7S 7H')); assert.equal(G.fight.enemies[0].rage, 10);
+  G = fight('chandel'); assert(read(G, '8S 8C 8H').halved && !read(G, '8S 8C 9H 9D').halved);
+  G = fight('pit'); E.play(G, give(G, '8S 8C 9H 9D')); assert(read(G, '7S 7C 7H').halved && !read(G, '7S 8H 9D 10S JC').halved);
+  G = fight('hand', 'jelly'); G.fight.enemies[0].hp = 10; assert.deepEqual(E.forecast(G, { type: 'full', scoring: [], atk: 100, chain: 1 }).hits.map(h => h.dmg), [10, 90], 'overkill spills');
   G = fight('hand'); G.fight.enemies[0].m = 0; assert.equal(E.threat(G, 999), Math.ceil(E.incoming(G) / 2), 'brawl halves ward');
   G = fight('diver'); G.fight.enemies[0].ward = 500; G.fight.enemies[0].need = 'trips'; E.play(G, give(G, '8S 8C 8H')); assert.equal(G.fight.enemies[0].ward, 0);
   G = fight('dealer'); E.play(G, give(G, '7S 7H')); assert.equal(read(G, '8S 8C 8H').pays, 1, 'rake takes a step');
@@ -98,7 +107,7 @@ function plan(G, each = 2, deep = 3) {
   for (const o of E.options(G, each)) { const H = copy(G); if (!E.play(H, o.ids)) continue; const r = go(H, deep - 1); out.push({ v: r.v, gain: r.v - stop, line: [o, ...r.line] }); }
   return out.sort((a, b) => b.v - a.v);
 }
-const plain = G => { const o = E.options(G, 1).sort((a, b) => b.s.atk + b.s.def - a.s.atk - a.s.def)[0]; return o ? [{ gain: 1, line: [o] }] : []; }; // plays the biggest number and ignores the foes
+const plain = G => { const o = E.options(G, 1, true).sort((a, b) => b.s.atk + b.s.def - a.s.atk - a.s.def)[0]; return o ? [{ gain: 1, line: [o] }] : []; }; // plays the biggest number and ignores the foes
 function botFight(G, opts = {}) {
   const think = opts.naive ? plain : plan; let turns = 0;
   while (G.screen === 'fight') {
@@ -113,7 +122,7 @@ function botFight(G, opts = {}) {
       }
       opts.watch?.(G, ways);
       const use = new Set(top?.gain > 0 ? top.line.flatMap(o => o.ids) : []), toss = B.hand.filter(i => !use.has(i) && !B.locked.includes(i)).slice(0, 5);
-      if (B.discards > 0 && toss.length > 1 && !(top?.v > 2) && !(E.alive(G).some(e => E.FOES[e.k].trait === 'charge') && use.size)) { E.discard(G, toss); continue; }
+      if (B.discards > 0 && toss.length > 1 && !(top?.v > 2)) { E.discard(G, toss); continue; }
       if (!top || top.gain <= 0) break;
       const o = top.line[0], foe = E.forecast(G, o.s), hp = B.enemies.map(e => e.hp), r = E.play(G, o.ids);
       assert(r, 'bot made an illegal play'); assert.deepEqual([r.score.atk, r.score.def, r.hits, r.broke], [o.s.atk, o.s.def, foe.hits, foe.broke], 'preview must match the result');
