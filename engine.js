@@ -142,7 +142,7 @@ const Engine = (() => {
 
   const RUNNERS = {
     gambler: { n: 'Jack Vane, the Gambler', d: 'He would not leave the table. A clean 32-card deck, sevens to aces.', hp: 75, charms: [], suits: 'SCHD', unlock: '' },
-    stoker:  { n: 'Nell Pike, the Stoker', d: 'She heard the hull go and said nothing. Double clubs, no spades. Starts with Tar Lamp.', hp: 42, charms: ['tar'], suits: 'CCHD', unlock: 'Beat the Harbourmaster' },
+    stoker:  { n: 'Nell Pike, the Stoker', d: 'She heard the hull go and said nothing. Extra 7 and 8 of clubs in place of spades. Starts with Tar Lamp.', hp: 42, charms: ['tar'], suits: 'CHDC', high: 'S', unlock: 'Beat the Harbourmaster' },
     warden:  { n: 'Orrin Cade, the Warden', d: 'He locked the lower gates. Extra 7 and 8 of diamonds in place of clubs. Starts with Spiked Keel.', hp: 60, charms: ['keel'], suits: 'SHDD', high: 'C', unlock: 'Beat the Lantern Widow' },
   };
 

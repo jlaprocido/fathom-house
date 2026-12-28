@@ -34,7 +34,7 @@ assert.deepEqual(E.evaluate([{ id: 0, r: 0, s: 'X' }]).scoring, []);
 const fight = (...foes) => { const G = E.newRun('gambler', 0, 1); G.charms = []; E.startFight(G, foes, 'fight'); G.fight.enemies.forEach(e => { e.need = e.wary = null; }); return G; };
 const give = (G, str) => { const ids = str.split(' ').map(x => { const [k] = C(x); return G.deck.find(c => c.r === k.r && c.s === k.s).id; }); const B = G.fight; B.hand = [...ids, ...B.hand.filter(i => !ids.includes(i))].slice(0, 8); B.draw = G.deck.map(c => c.id).filter(i => !B.hand.includes(i)); B.disc = []; return ids; };
 const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
-{ const suits = E.newRun('warden', 0, 1).deck.map(c => c.s).sort().join(''); assert.equal(suits, 'C'.repeat(6) + 'D'.repeat(10) + 'H'.repeat(8) + 'S'.repeat(8), 'warden deck'); }
+{ const suits = r => E.newRun(r, 0, 1).deck.map(c => c.s).sort().join('').replace(/(.)\1*/g, m => m[0] + m.length); assert.equal(suits('warden'), 'C6D10H8S8'); assert.equal(suits('stoker'), 'C10D8H8S6'); }
 { // each hand has its own job
   let G = fight('hand'), s = read(G, '8S 8C');
   assert.deepEqual([s.atk, s.def, s.burn], [0, Math.round(26 * 2 * .7), 2], 'a pair only guards');
