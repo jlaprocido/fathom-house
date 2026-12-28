@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | **Chain** | Play as many hands as your cards allow. Each one that ranks above the last raises the multiplier and draws 2 cards. |
-| **Break** | Every foe shows what breaks it: a hand, or cards to score. A broken foe loses its turn and takes double damage. |
+| **Break** | Every foe shows what breaks it: a hand, or cards to score. A broken foe loses its turn and takes double damage. It also shows a suit it resists that turn. |
 | **Call** | Bet on a chain of 3 or 4 before you start. Make it for double or triple, miss it and your chain pays nothing extra. |
 | **Explore** | Three decks of branching rooms: fights, elites, shops, rests, events and a boss on each. |
 | **Build** | 31 charms that trigger left to right, 8 fusions between them, 6 card marks, levels for every hand type, and a deck you can add to, copy from or thin out. |

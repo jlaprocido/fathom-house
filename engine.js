@@ -84,28 +84,28 @@ const Engine = (() => {
 
   // Moves cycle in order and are shown a turn ahead.
   const FOES = {
-    crab:     { n: 'Brine Crab',         hp: 1910,  trait: 'shell', moves: [{ n: 'Pinch', atk: 36 }, { n: 'Shell Up', ward: 290, atk: 19 }, { n: 'Crush', atk: 53 }] },
-    gull:     { n: 'Ragged Gull',        hp: 1045,   trait: 'flit', moves: [{ n: 'Peck', atk: 12, x: 2 }, { n: 'Snatch', atk: 14, snag: 1 }] },
-    jelly:    { n: 'Lamp Jelly',         hp: 1260,   trait: 'sting', moves: [{ n: 'Numb', atk: 14, chill: 2 }, { n: 'Sting', atk: 29 }] },
-    hand:     { n: 'Drowned Deckhand',   hp: 2125,  trait: 'brawl', moves: [{ n: 'Haul', atk: 34 }, { n: 'Shanty', rage: 4 }, { n: 'Flail', atk: 22, x: 2 }] },
-    figure:   { n: 'The Figurehead',     hp: 4610,  rule: 'proud', moves: [{ n: 'Ram', atk: 53 }, { n: 'Creak', ward: 470, rage: 4 }, { n: 'Splinter', atk: 26, x: 2 }] },
-    harbour:  { n: 'The Harbourmaster',  hp: 5935,  rule: 'closed', moves: [{ n: 'Toll', atk: 58 }, { n: 'Impound', atk: 34, snag: 1, junk: 1 }, { n: 'Chain', atk: 29, x: 2 }, { n: 'Closing Time', rage: 5, ward: 505 }], moves2: [{ n: 'Final Notice', atk: 76 }, { n: 'Chain', atk: 31, x: 2, chill: 1 }] },
-    eel:      { n: 'Cable Eel',          hp: 4910,  trait: 'charge', moves: [{ n: 'Arc', atk: 34, x: 3 }, { n: 'Charge', rage: 5 }, { n: 'Lash', atk: 97 }] },
-    angler:   { n: 'Parlour Angler',     hp: 5750,  trait: 'drain', moves: [{ n: 'Lure', atk: 61, mute: 1 }, { n: 'Bite', atk: 122 }] },
-    mimic:    { n: 'Lost Luggage',       hp: 5395,  trait: 'swallow', moves: [{ n: 'Latch', ward: 715, atk: 42 }, { n: 'Swallow', atk: 134 }, { n: 'Spill', atk: 67, junk: 2 }] },
-    bellman:  { n: 'Bellman',            hp: 3540,  trait: 'service', moves: [{ n: 'Ring', atk: 48, chill: 2 }, { n: 'Service', rage: 5 }, { n: 'Toll', atk: 80 }] },
-    chandel:  { n: 'The Chandelier',     hp: 13195,  rule: 'small', moves: [{ n: 'Glare', atk: 74, mute: 1 }, { n: 'Shards', atk: 40, x: 3 }, { n: 'Swing', atk: 147 }] },
-    widow:    { n: 'The Lantern Widow',  hp: 18380, rule: 'grief', moves: [{ n: 'Dim', atk: 86, mute: 1 }, { n: 'Keening', atk: 42, x: 3 }, { n: 'Veil', ward: 1365, rage: 7 }, { n: 'Embrace', atk: 158 }], moves2: [{ n: 'Lights Out', atk: 103, mute: 1, chill: 1 }, { n: 'Embrace', atk: 170 }] },
-    dealer:   { n: 'Croupier',           hp: 11140,  trait: 'rake', moves: [{ n: 'Rake', atk: 122, mute: 1 }, { n: 'Bad Deal', atk: 110, junk: 2 }, { n: 'Collect', atk: 221 }] },
-    diver:    { n: 'Hollow Diver',       hp: 13430,  trait: 'suit', moves: [{ n: 'Brace', ward: 1660, atk: 77 }, { n: 'Boot', atk: 228 }, { n: 'Drag Down', atk: 77, x: 3 }] },
-    squid:    { n: 'Ink Croaker',        hp: 7350,  trait: 'ink', moves: [{ n: 'Ink', atk: 78, chill: 2 }, { n: 'Coil', atk: 44, x: 3 }] },
-    shark:    { n: 'Loan Shark',         hp: 11790,  trait: 'stakes', moves: [{ n: 'Circle', rage: 10, ward: 620 }, { n: 'Interest', atk: 110, x: 2 }, { n: 'Foreclose', atk: 240 }] },
-    pit:      { n: 'The Pit Boss',       hp: 31120, rule: 'count', moves: [{ n: 'Watch', atk: 142, snag: 1 }, { n: 'Break Fingers', atk: 91, x: 3 }, { n: 'Raise', rage: 10, ward: 1560 }, { n: 'Throw Out', atk: 286 }] },
-    fathom:   { n: 'The House',          hp: 29650, rule: 'most', moves: [{ n: 'Shuffle', atk: 156, junk: 2 }, { n: 'Cut', atk: 98, x: 3 }, { n: 'Marked Deck', atk: 168, mute: 1 }, { n: 'House Rules', ward: 2700, rage: 12 }, { n: 'Call', atk: 312 }], moves2: [{ n: 'All In', atk: 341 }, { n: 'Undertow', atk: 110, x: 3, chill: 2 }, { n: 'Marked Deck', atk: 202, mute: 1 }] },
+    crab:     { n: 'Brine Crab',         hp: 1720,  trait: 'shell', moves: [{ n: 'Pinch', atk: 34 }, { n: 'Shell Up', ward: 260, atk: 18 }, { n: 'Crush', atk: 50 }] },
+    gull:     { n: 'Ragged Gull',        hp: 940,   trait: 'flit', moves: [{ n: 'Peck', atk: 11, x: 2 }, { n: 'Snatch', atk: 13, snag: 1 }] },
+    jelly:    { n: 'Lamp Jelly',         hp: 1135,   trait: 'sting', moves: [{ n: 'Numb', atk: 13, chill: 2 }, { n: 'Sting', atk: 28 }] },
+    hand:     { n: 'Drowned Deckhand',   hp: 1910,  trait: 'brawl', moves: [{ n: 'Haul', atk: 32 }, { n: 'Shanty', rage: 4 }, { n: 'Flail', atk: 21, x: 2 }] },
+    figure:   { n: 'The Figurehead',     hp: 4150,  rule: 'proud', moves: [{ n: 'Ram', atk: 50 }, { n: 'Creak', ward: 425, rage: 4 }, { n: 'Splinter', atk: 25, x: 2 }] },
+    harbour:  { n: 'The Harbourmaster',  hp: 5340,  rule: 'officers', moves: [{ n: 'Toll', atk: 55 }, { n: 'Impound', atk: 32, snag: 1, junk: 1 }, { n: 'Chain', atk: 28, x: 2 }, { n: 'Closing Time', rage: 5, ward: 455 }], moves2: [{ n: 'Final Notice', atk: 72 }, { n: 'Chain', atk: 29, x: 2, chill: 1 }] },
+    eel:      { n: 'Cable Eel',          hp: 4420,  trait: 'charge', moves: [{ n: 'Arc', atk: 32, x: 3 }, { n: 'Charge', rage: 5 }, { n: 'Lash', atk: 92 }] },
+    angler:   { n: 'Parlour Angler',     hp: 5175,  trait: 'drain', moves: [{ n: 'Lure', atk: 58, mute: 1 }, { n: 'Bite', atk: 116 }] },
+    mimic:    { n: 'Lost Luggage',       hp: 4855,  trait: 'swallow', moves: [{ n: 'Latch', ward: 645, atk: 40 }, { n: 'Swallow', atk: 127 }, { n: 'Spill', atk: 64, junk: 2 }] },
+    bellman:  { n: 'Bellman',            hp: 3185,  trait: 'service', moves: [{ n: 'Ring', atk: 46, chill: 2 }, { n: 'Service', rage: 5 }, { n: 'Toll', atk: 76 }] },
+    chandel:  { n: 'The Chandelier',     hp: 11875,  rule: 'small', moves: [{ n: 'Glare', atk: 70, mute: 1 }, { n: 'Shards', atk: 38, x: 3 }, { n: 'Swing', atk: 140 }] },
+    widow:    { n: 'The Lantern Widow',  hp: 16540, rule: 'grief', moves: [{ n: 'Dim', atk: 82, mute: 1 }, { n: 'Keening', atk: 40, x: 3 }, { n: 'Veil', ward: 1230, rage: 7 }, { n: 'Embrace', atk: 150 }], moves2: [{ n: 'Lights Out', atk: 98, mute: 1, chill: 1 }, { n: 'Embrace', atk: 162 }] },
+    dealer:   { n: 'Croupier',           hp: 10025,  trait: 'rake', moves: [{ n: 'Rake', atk: 116, mute: 1 }, { n: 'Bad Deal', atk: 104, junk: 2 }, { n: 'Collect', atk: 210 }] },
+    diver:    { n: 'Hollow Diver',       hp: 12085,  trait: 'suit', moves: [{ n: 'Brace', ward: 1495, atk: 73 }, { n: 'Boot', atk: 217 }, { n: 'Drag Down', atk: 73, x: 3 }] },
+    squid:    { n: 'Ink Croaker',        hp: 6615,  trait: 'ink', moves: [{ n: 'Ink', atk: 74, chill: 2 }, { n: 'Coil', atk: 42, x: 3 }] },
+    shark:    { n: 'Loan Shark',         hp: 10610,  trait: 'stakes', moves: [{ n: 'Circle', rage: 10, ward: 560 }, { n: 'Interest', atk: 104, x: 2 }, { n: 'Foreclose', atk: 228 }] },
+    pit:      { n: 'The Pit Boss',       hp: 28010, rule: 'count', moves: [{ n: 'Watch', atk: 135, snag: 1 }, { n: 'Break Fingers', atk: 86, x: 3 }, { n: 'Raise', rage: 10, ward: 1405 }, { n: 'Throw Out', atk: 272 }] },
+    fathom:   { n: 'The House',          hp: 26685, rule: 'most', moves: [{ n: 'Shuffle', atk: 148, junk: 2 }, { n: 'Cut', atk: 93, x: 3 }, { n: 'Marked Deck', atk: 160, mute: 1 }, { n: 'House Rules', ward: 2430, rage: 12 }, { n: 'Call', atk: 296 }], moves2: [{ n: 'All In', atk: 324 }, { n: 'Undertow', atk: 104, x: 3, chill: 2 }, { n: 'Marked Deck', atk: 192, mute: 1 }] },
   };
   const RULES = {
     small: 'Hands with fewer than 4 scoring cards work at a quarter strength.',
-    closed: 'Hand types you played last turn work at a quarter strength.',
+    officers: 'Admits officers only. Hands that score no J, Q or K work at a quarter strength.',
     most: 'It has studied you. Your two most-played hand types work at a quarter strength.',
     proud: 'It scorns low cards. Your 7s, 8s and 9s give no chips.',
     grief: 'Hands that score no red card work at a quarter strength.',
@@ -123,13 +123,12 @@ const Engine = (() => {
     rake: 'Takes a cut: your chain pays one step less.',
     suit: 'Takes a quarter damage unless you score the lowest card in your hand. Keeps its Ward until broken.',
     ink: 'Inks the suit of the first card you score. Takes a quarter damage from hands that score the inked suit.',
-    stakes: 'Takes a quarter damage until you make a chain you called this turn.',
+    stakes: 'Takes half damage until you make a chain you called this turn.',
   };
-  const WARY = ['two', 'trips', 'straight', 'flush', 'full'];
   // What breaks a foe, drawn each turn: a hand type, or a kind of card to score. Repeats make one more likely.
   const NEEDS = [['pair', 'two', 'two', 'trips', 'trips', 'straight', 'suit2', 'suit2', 'suit2', 'low', 'face'], ['two', 'trips', 'trips', 'straight', 'flush', 'suit3', 'suit3', 'suit3', 'low', 'face'], ['two', 'trips', 'straight', 'flush', 'full', 'suit3', 'suit3', 'suit3', 'low', 'face']];
   const MARK = { S: '♠', C: '♣', H: '♥', D: '♦' };
-  const needName = n => HANDS[n]?.n || (n === 'low' ? '3 cards, all 9 or lower' : n === 'face' ? '3 of J, Q, K' : `${n[1]} or more ${MARK[n[0]]}`);
+  const needName = n => HANDS[n]?.n || (n === 'low' ? '3 cards, all 7–9' : n === 'face' ? '3 of J, Q, K' : `${n[1]} or more ${MARK[n[0]]}`);
 
   const ACTS = [
     { n: 'The Promenade', intro: 'Deckchairs drift against the ceiling of the dark. The dance band is still playing somewhere forward, slightly slow.',
@@ -357,7 +356,7 @@ const Engine = (() => {
       CHARMS[m.k].on?.(c, G);
       if (c.chips + ',' + c.mult !== was) step({ charm: m.k });
     });
-    if ((rules.includes('small') && scoring.length < 4) || (rules.includes('closed') && B.closed.includes(type)) || (rules.includes('most') && B.marked?.includes(type))
+    if ((rules.includes('small') && scoring.length < 4) || (rules.includes('officers') && !scoring.some(k => k.r > 10 && k.r < 14)) || (rules.includes('most') && B.marked?.includes(type))
       || (rules.includes('grief') && scoring.every(isBlack)) || (rules.includes('count') && B.lastCount >= scoring.length)) {
       c.x *= .25; c.halved = true; step({ rule: true });
     }
@@ -389,8 +388,8 @@ const Engine = (() => {
       (by[t.type] ??= []).push({ cards, rough: cards.reduce((a, c) => a + pips(c) + (c.e ? 9 : 0) + (c.s === 'S' ? 3 : 0), 0) });
     }
     const foe = !blind && (B.enemies[B.target]?.hp > 0 ? B.enemies[B.target] : alive(G)[0]), shrug = foe && SHRUGS[FOES[foe.k].trait], hand = B.hand.map(id => cardOf(G, id));
-    const fit = (type, cards) => { const c = { type, scoring: cards, held: hand.filter(k => !cards.includes(k)), chain: 9 }; return breaks(foe, c) ? 500 : shrug && shrug(G, c) ? 0 : 200; };
-    const worth = s => { if (!foe) return s.atk + s.def + s.burn; const f = forecast(G, s); return f.hits.reduce((n, h) => n + h.dmg + h.blocked, 0) + s.def + s.burn + (f.broke.length ? foe.maxHp / 4 : 0); };
+    const fit = (type, cards) => { const c = { type, scoring: cards, held: hand.filter(k => !cards.includes(k)), chain: 9 }; return breaks(foe, c) ? 500 : (shrug && shrug(G, c)) || cards.some(k => k.s === foe.wary) ? 0 : 200; };
+    const worth = s => { if (!foe) return s.atk + s.def + s.burn; const f = forecast(G, s); return f.hits.reduce((n, h) => n + h.dmg + h.blocked, 0) + s.def + f.burn + (f.broke.length ? foe.maxHp / 4 : 0); };
     return ORDER.filter(t => by[t]).flatMap(type => {
       let list = by[type];
       if (list.length > 12) { if (foe) for (const o of list) o.rough += fit(type, o.cards); list = list.sort((a, b) => b.rough - a.rough).slice(0, 12); }
@@ -412,15 +411,15 @@ const Engine = (() => {
     return lost;
   }
   // Elites and bosses brace for a turn after being broken.
-  function newNeeds(G) { for (const e of alive(G)) { e.need = e.broken && G.fight.type !== 'fight' ? null : drawNeed(G); e.wary = any(G, WARY.filter(t => t !== e.need)); e.broken = e.weak = false; } }
+  function newNeeds(G) { for (const e of alive(G)) { e.need = e.broken && G.fight.type !== 'fight' ? null : drawNeed(G); e.wary = any(G, [...new Set(G.deck.map(c => c.s))].filter(s => s !== e.need?.[0])); e.broken = e.weak = false; } }
   const meets = (n, { type, scoring }) => HANDS[n] ? n === type || (type === 'sflush' && (n === 'straight' || n === 'flush'))
     : n === 'low' ? scoring.length > 2 && scoring.every(k => k.r < 10) : n === 'face' ? scoring.filter(k => k.r > 10 && k.r < 14).length > 2 : scoring.filter(k => k.s === n[0]).length >= +n[1];
   const breaks = (e, c) => !!e.need && !e.broken && (c.type === 'quads' || c.type === 'five' || meets(e.need, c));
   const drawNeed = G => { const n = any(G, NEEDS[G.act]); return n.startsWith('suit') ? any(G, [...new Set(G.deck.map(c => c.s))]) + n[4] : n; };
 
   function startFight(G, kinds, type) {
-    const B = G.fight = { type, turn: 1, hand: [], disc: [], junk: [], draw: shuffle(G, G.deck.map(c => c.id)), ward: 0, discards: maxDiscards(G), chain: 0, peak: -1, call: null, acted: false, jabbed: false, closed: [], breaks: 0,
-      locked: [], mute: null, typesThisTurn: [], discarded: 0, marked: favourites(G), target: 0 };
+    const B = G.fight = { type, turn: 1, hand: [], disc: [], junk: [], draw: shuffle(G, G.deck.map(c => c.id)), ward: 0, discards: maxDiscards(G), chain: 0, peak: -1, call: null, acted: false, jabbed: false, breaks: 0,
+      locked: [], mute: null, discarded: 0, marked: favourites(G), target: 0 };
     B.enemies = kinds.map(k => { const hp = Math.round(FOES[k].hp * (1 + .09 * G.depth) * (k === 'fathom' ? 1 - .08 * G.truths.length + (G.flags.debt ? .1 : 0) : 1)); return { k, hp, maxHp: hp, ward: 0, rage: k === 'fathom' && G.flags.comfort ? 12 : 0, burn: 0, ate: [], need: null, wary: null, broken: false, weak: false, m: type === 'boss' ? 0 : int(G, 0, 2) }; });
     newNeeds(G);
     drawCards(G, handSize(G));
@@ -441,9 +440,7 @@ const Engine = (() => {
 
   // Traits that shrug off a hand unless the foe is broken.
   const SHRUGS = {
-    shell: () => true,
     flit: (G, c) => c.chain < 2,
-    stakes: (G, c) => !madeAt(G, Math.max(c.chain, G.fight.chain)),
     drain: (G, c) => { const top = Math.max(...c.scoring.map(k => k.r)); return c.held.some(k => k.r > top && !G.fight.locked.includes(k.id)); },
     suit: (G, c) => { const low = Math.min(...c.scoring.map(k => k.r)); return c.held.some(k => k.r && k.r < low && !G.fight.locked.includes(k.id)); }, // junk has no rank
     brawl: (G, c) => !c.scoring.some(k => k.r < 10),
@@ -456,16 +453,20 @@ const Engine = (() => {
   function forecast(G, c) {
     const B = G.fight, hits = [], t = B.enemies[B.target]?.hp > 0 ? B.target : B.enemies.findIndex(e => e.hp > 0), all = HANDS[c.type].all;
     const line = [t, ...B.enemies.keys()].filter((i, n, a) => a.indexOf(i) === n && B.enemies[i]?.hp > 0), broke = (all ? line : [t]).filter(i => breaks(B.enemies[i], c));
+    // Damage factor against foe i. A resisted suit and the foe's own rule do not stack.
+    const power = i => {
+      const e = B.enemies[i], T = FOES[e.k].trait;
+      return e.broken || broke.includes(i) ? 2 : c.scoring.some(k => k.s === e.wary) || SHRUGS[T]?.(G, c) ? .25 : T === 'shell' || (T === 'stakes' && !madeAt(G, Math.max(c.chain, B.chain))) ? .5 : 1;
+    };
     let left = c.atk;
     for (const i of line) {
       if (left < 1) break;
-      const e = B.enemies[i], T = FOES[e.k].trait, down = e.broken || broke.includes(i);
-      const k = down ? 2 : (e.wary === c.type ? .5 : 1) * (SHRUGS[T]?.(G, c) ? (T === 'shell' ? .5 : .25) : 1);
+      const e = B.enemies[i], T = FOES[e.k].trait, down = e.broken || broke.includes(i), k = power(i);
       const hit = Math.floor((all ? c.atk : left) * k), blocked = c.pierce || (T === 'suit' && down) ? 0 : Math.min(e.ward, hit), dmg = Math.min(e.hp, hit - blocked);
       if (!all) left -= (blocked + dmg) / k;
       hits.push({ i, dmg, blocked, k, half: k < 1, dead: dmg >= e.hp });
     }
-    return { target: t, hits, broke };
+    return { target: t, hits, broke, burn: Math.round(c.burn * Math.min(1, power(t))) };
   }
 
   function call(G, n) {
@@ -478,17 +479,17 @@ const Engine = (() => {
     if (!usable(G, ids)) return null;
     const cards = ids.map(id => cardOf(G, id)), c = score(G, cards), shattered = [];
     if (!c.scoring.length || (c.type === 'high' && B.jabbed)) return null;
-    const { target, hits, broke } = forecast(G, c), first = B.enemies[target], opening = !B.chain;
+    const { target, hits, broke, burn } = forecast(G, c), first = B.enemies[target], opening = !B.chain;
     B.target = target; B.acted = true;
     G.counts[c.type] = (G.counts[c.type] || 0) + 1;
     if (c.type === 'high') B.jabbed = true;
     if (c.raised) { B.chain = c.chain; B.peak = ORDER.indexOf(c.type); }
-    B.typesThisTurn.push(c.type); B.lastCount = c.scoring.length; B.lastSuit = c.scoring[0].s;
+    B.lastCount = c.scoring.length; B.lastSuit = c.scoring[0].s;
     B.ward += c.def; heal(G, c.heal); G.gold += c.gold;
     if (c.atk > G.stats.best) { G.stats.best = c.atk; G.stats.bestHand = c.type; }
     G.stats.chain = Math.max(G.stats.chain || 0, B.chain);
     for (const i of broke) { const e = B.enemies[i]; e.broken = true; B.breaks++; if (FOES[e.k].trait === 'suit') e.ward = 0; if (has(G, 'pawn')) G.gold += 7; }
-    first.burn += c.burn;
+    first.burn += burn;
     if (c.type === 'trips') first.weak = true;
     let stung = 0;
     for (const h of hits) {
@@ -561,7 +562,7 @@ const Engine = (() => {
     B.turn++;
     if (B.turn > 8) { alive(G).forEach(e => { e.rage += [4, 10, 24][G.act]; }); log.push({ tide: true }); }
     B.discards = Math.max(0, maxDiscards(G) - snag); B.ward = has(G, 'coat') ? Math.floor(B.ward / 2) : 0;
-    B.closed = B.typesThisTurn; B.typesThisTurn = []; B.lastCount = 0; B.chain = 0; B.peak = -1; B.call = null; B.acted = B.jabbed = false;
+    B.lastCount = 0; B.chain = 0; B.peak = -1; B.call = null; B.acted = B.jabbed = false;
     newNeeds(G);
     B.marked = favourites(G);
     if (!(B.enemies[B.target]?.hp > 0)) B.target = B.enemies.findIndex(e => e.hp > 0);
