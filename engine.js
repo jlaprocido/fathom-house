@@ -115,13 +115,13 @@ const Engine = (() => {
     shell: 'Takes half damage until you break it.',
     flit: 'Takes a quarter damage from hands below chain ×2.',
     sting: 'Each hand that hits it costs you 3 HP.',
-    brawl: 'Your Ward blocks only half of its hits.',
-    charge: 'Every hand you play gives it 10 Rage.',
+    brawl: 'Takes a quarter damage unless you score a 7, 8 or 9.',
+    charge: 'Takes a quarter damage from hands that score a J, Q or K.',
     drain: 'Takes a quarter damage unless you score the highest card in your hand. Heals from the damage it does.',
     swallow: 'Takes a quarter damage from hands of 4 or more cards. Eats your highest card left each turn, up to 3, until it dies.',
     service: 'Takes a quarter damage from an odd number of scored cards. Heals other foes by 12% each turn.',
     rake: 'Takes a cut: your chain pays one step less.',
-    suit: 'Keeps its Ward between turns. Breaking it destroys the Ward.',
+    suit: 'Takes a quarter damage unless you score the lowest card in your hand. Keeps its Ward until broken.',
     ink: 'Takes a quarter damage from hands of 3 or more suits. Mutes the suit you scored last.',
     stakes: 'Takes a quarter damage until you make a chain you called this turn.',
   };
@@ -405,11 +405,10 @@ const Engine = (() => {
   function intent(e) { const F = FOES[e.k], list = F.moves2 && e.hp <= e.maxHp / 2 ? F.moves2 : F.moves; return list[e.m % list.length]; }
   const hitOf = (G, e, m = intent(e)) => m.atk && !e.broken ? Math.round((Math.round(m.atk * (1 + .07 * G.depth)) + e.rage) * (e.weak ? .5 : 1)) : 0;
   const incoming = G => alive(G).reduce((n, e) => n + hitOf(G, e) * (intent(e).x || 1), 0);
-  const blockFrom = (ward, hit, e) => Math.min(ward, FOES[e.k].trait === 'brawl' ? Math.floor(hit / 2) : hit);
   // HP you would lose if the turn ended now with this much Ward.
   function threat(G, ward = G.fight.ward) {
     let lost = 0;
-    for (const e of alive(G)) if (e.burn < e.hp) for (let n = 0, hit = hitOf(G, e); hit && n < (intent(e).x || 1); n++) { const b = blockFrom(ward, hit, e); ward -= b; lost += hit - b; }
+    for (const e of alive(G)) if (e.burn < e.hp) for (let n = 0, hit = hitOf(G, e); hit && n < (intent(e).x || 1); n++) { const b = Math.min(ward, hit); ward -= b; lost += hit - b; }
     return lost;
   }
   // Elites and bosses brace for a turn after being broken.
@@ -446,6 +445,9 @@ const Engine = (() => {
     flit: (G, c) => c.chain < 2,
     stakes: (G, c) => !madeAt(G, Math.max(c.chain, G.fight.chain)),
     drain: (G, c) => { const top = Math.max(...c.scoring.map(k => k.r)); return c.held.some(k => k.r > top && !G.fight.locked.includes(k.id)); },
+    suit: (G, c) => { const low = Math.min(...c.scoring.map(k => k.r)); return c.held.some(k => k.r && k.r < low && !G.fight.locked.includes(k.id)); }, // junk has no rank
+    brawl: (G, c) => !c.scoring.some(k => k.r < 10),
+    charge: (G, c) => c.scoring.some(k => k.r > 10 && k.r < 14),
     swallow: (G, c) => c.scoring.length > 3,
     service: (G, c) => c.scoring.length % 2 === 1,
     ink: (G, c) => new Set(c.scoring.map(k => k.s)).size > 2,
@@ -487,7 +489,6 @@ const Engine = (() => {
     G.stats.chain = Math.max(G.stats.chain || 0, B.chain);
     for (const i of broke) { const e = B.enemies[i]; e.broken = true; B.breaks++; if (FOES[e.k].trait === 'suit') e.ward = 0; if (has(G, 'pawn')) G.gold += 7; }
     first.burn += c.burn;
-    for (const e of alive(G)) if (FOES[e.k].trait === 'charge') e.rage += 10;
     if (c.type === 'trips') first.weak = true;
     let stung = 0;
     for (const h of hits) {
@@ -535,7 +536,7 @@ const Engine = (() => {
       e.ward = (trait === 'suit' ? e.ward : 0) + (m.ward || 0);
       if (e.broken) { e.ward = 0; e.m++; log.push({ i, name: 'Broken', broken: true, hits: [] }); continue; }
       for (let n = 0; hit && n < (m.x || 1) && G.hp > 0; n++) {
-        const blocked = blockFrom(B.ward, hit, e);
+        const blocked = Math.min(B.ward, hit);
         B.ward -= blocked; G.hp -= hit - blocked;
         act.hits.push({ dmg: hit - blocked, blocked });
         if (trait === 'drain') { const back = Math.min(e.maxHp - e.hp, hit - blocked); e.hp += back; act.healed = (act.healed || 0) + back; }
