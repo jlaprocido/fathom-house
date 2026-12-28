@@ -62,7 +62,7 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
   assert.equal(E.forecast(G, read(G, '8S 8C 8H')).hits[0].dmg, Math.floor(atk / 2), 'shell halves'); e.need = 'trips';
   assert.equal(E.play(G, give(G, '8S 8C 8H')).hits[0].dmg, atk * 2, 'until broken'); assert.equal(E.incoming(G), 0); G.hp = 50; E.endTurn(G); assert.equal(G.hp, 50, 'a broken foe does nothing');
   G = fight('gull'); assert.equal(E.forecast(G, { type: 'full', scoring: [], atk: 40, chain: 1 }).hits[0].dmg, 10); assert.equal(E.forecast(G, { type: 'full', scoring: [], atk: 40, chain: 2 }).hits[0].dmg, 40);
-  G = fight('shark'); const bite = chain => E.forecast(G, { type: 'full', scoring: [], atk: 40, chain }).hits[0].dmg; assert.equal(bite(3), 10); E.call(G, 3); assert.deepEqual([bite(2), bite(3)], [10, 40]); G.fight.chain = 3; assert.equal(bite(1), 40, 'stays won over');
+  G = fight('shark'); const bite = chain => E.forecast(G, { type: 'full', scoring: [], atk: 40, chain }).hits[0].dmg; assert.equal(bite(3), 20); E.call(G, 3); assert.deepEqual([bite(2), bite(3)], [20, 40]); G.fight.chain = 3; assert.equal(bite(1), 40, 'stays won over');
   const opens = (need, str) => { const G = fight('hand'); G.fight.enemies[0].need = need; return E.forecast(G, read(G, str)).broke.length === 1; };
   assert(opens('H2', '8H 8C 9H 9D') && !opens('H2', '8H 8C')); assert(opens('low', '8S 8C 8H') && !opens('low', '8S 8C') && !opens('low', '10S 10C 10H')); assert(opens('face', 'JS JC JH') && !opens('face', 'AS AC AH'));
   const half = (foe, str) => { const G = fight(foe); return E.forecast(G, read(G, str)).hits[0].half; };
@@ -74,6 +74,10 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
   G = fight('angler'); give(G, '8S 8C 8H AS AD AC'); assert(bait('8S 8C 8H') && !bait('AS AD AC'), 'angler');
   G = fight('diver'); const low = give(G, '8S 8C 8H 7S AS AD AC 9D')[3]; assert(bait('8S 8C 8H')); G.fight.locked = [low]; assert(!bait('8S 8C 8H') && bait('AS AD AC'), 'diver ignores locked cards');
   G.fight.junk = [{ id: 999, r: 0, s: 'X', e: null }]; G.fight.hand.push(999); assert(!bait('8S 8C 8H'), 'diver ignores junk');
+  G = fight('eel'); G.fight.enemies[0].wary = 'S'; const at = str => E.forecast(G, read(G, str)), full = str => read(G, str).atk;
+  assert.equal(at('8S 8C 8H').hits[0].dmg, Math.floor(full('8S 8C 8H') / 4), 'a resisted suit'); assert.equal(at('8C 8H 8D').hits[0].dmg, full('8C 8H 8D')); assert.equal(at('JS JC JH').hits[0].dmg, Math.floor(full('JS JC JH') / 4), 'does not stack with a rule');
+  const ash = read(G, '8S 8C 8H').burn; assert(ash > 1); assert.equal(at('8S 8C 8H').burn, Math.round(ash / 4)); E.play(G, give(G, '8S 8C 8H')); assert.equal(G.fight.enemies[0].burn, Math.round(ash / 4), 'weak hands burn less');
+  for (let i = 0; i < 40; i++) { G = E.newRun('gambler', 0, i); E.startFight(G, ['crab'], 'fight'); const e = G.fight.enemies[0]; assert('SCHD'.includes(e.wary) && e.wary !== e.need[0], 'never resists the suit that breaks it'); }
   G = fight('chandel'); assert(read(G, '8S 8C 8H').halved && !read(G, '8S 8C 9H 9D').halved);
   G = fight('pit'); E.play(G, give(G, '8S 8C 9H 9D')); assert(read(G, '7S 7C 7H').halved && !read(G, '7S 8H 9D 10S JC').halved);
   G = fight('jelly', 'jelly'); G.fight.enemies[0].hp = 10; assert.deepEqual(E.forecast(G, { type: 'full', scoring: [], atk: 100, chain: 1 }).hits.map(h => h.dmg), [10, 90], 'overkill spills');
@@ -81,7 +85,7 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
   G = fight('dealer'); E.play(G, give(G, '7S 7H')); assert.equal(read(G, '8S 8C 8H').pays, 1, 'rake takes a step');
   G = fight('figure'); assert.equal(read(G, '8S 8C 8H').chips, 14 + 4);
   G = fight('widow'); assert(read(G, 'KS KC').halved); assert(!read(G, 'KS KH').halved);
-  G = fight('harbour'); E.play(G, give(G, '7S 7H')); G.hp = 75; E.endTurn(G); assert(read(G, '7S 7H').halved && !read(G, '8S 8C 8H').halved);
+  G = fight('harbour'); assert(read(G, '8S 8C 8H').halved && !read(G, 'JS JC JH').halved);
   G = fight('mimic'); G.hp = 75; E.endTurn(G); assert.equal(G.fight.enemies[0].ate.length, 1); G.fight.enemies[0].hp = 1; G.fight.enemies[0].ward = 0; const n = G.fight.disc.length; E.play(G, G.fight.hand.slice(0, 1)); assert(!G.fight.enemies[0].ate.length && G.fight.disc.length > n, 'eaten cards come back');
 }
 { // charm order and fusions
@@ -92,7 +96,7 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
 for (const s of Object.values(E.STORY.SCENES)) for (const r of Object.keys(E.RUNNERS)) for (const truths of [[], ['a', 'b', 'c']]) for (const past of [{}, { runs: 1, killer: 'X' }, { runs: 2, wins: 1 }, { runs: 3, wins: 2, fold: true }]) for (const l of s.lines({ past, truths })) assert(typeof (l[r] || l) === 'string');
 
 /* bot */
-const copy = G => { const B = G.fight, H = { ...G, counts: { ...G.counts }, stats: { ...G.stats }, fight: { ...B, enemies: B.enemies.map(e => ({ ...e })), typesThisTurn: [...B.typesThisTurn], draw: [], disc: [] } }; return H; };
+const copy = G => { const B = G.fight, H = { ...G, counts: { ...G.counts }, stats: { ...G.stats }, fight: { ...B, enemies: B.enemies.map(e => ({ ...e })), draw: [], disc: [] } }; return H; };
 // Worth of ending the turn here: share of foe HP removed, less share of your HP lost.
 function worth(G, from) {
   if (G.screen !== 'fight') return 3 - (from.hp - G.hp) / from.hp;
