@@ -34,6 +34,7 @@ assert.deepEqual(E.evaluate([{ id: 0, r: 0, s: 'X' }]).scoring, []);
 const fight = (...foes) => { const G = E.newRun('gambler', 0, 1); G.charms = []; E.startFight(G, foes, 'fight'); G.fight.enemies.forEach(e => { e.need = e.wary = null; }); return G; };
 const give = (G, str) => { const ids = str.split(' ').map(x => { const [k] = C(x); return G.deck.find(c => c.r === k.r && c.s === k.s).id; }); const B = G.fight; B.hand = [...ids, ...B.hand.filter(i => !ids.includes(i))].slice(0, 8); B.draw = G.deck.map(c => c.id).filter(i => !B.hand.includes(i)); B.disc = []; return ids; };
 const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
+{ const suits = E.newRun('warden', 0, 1).deck.map(c => c.s).sort().join(''); assert.equal(suits, 'C'.repeat(6) + 'D'.repeat(10) + 'H'.repeat(8) + 'S'.repeat(8), 'warden deck'); }
 { // each hand has its own job
   let G = fight('hand'), s = read(G, '8S 8C');
   assert.deepEqual([s.atk, s.def, s.burn], [0, Math.round(26 * 2 * .7), 2], 'a pair only guards');
@@ -66,7 +67,8 @@ const read = (G, str) => E.score(G, give(G, str).map(i => E.cardOf(G, i)));
   assert(opens('H2', '8H 8C 9H 9D') && !opens('H2', '8H 8C')); assert(opens('low', '8S 8C 8H') && !opens('low', '8S 8C') && !opens('low', '10S 10C 10H')); assert(opens('face', 'JS JC JH') && !opens('face', 'AS AC AH'));
   const half = (foe, str) => { const G = fight(foe); return E.forecast(G, read(G, str)).hits[0].half; };
   assert(half('mimic', '7S 8H 9D 10S JC') && !half('mimic', '8S 8C 8H'), 'luggage'); assert(half('bellman', '8S 8C 8H') && !half('bellman', '8S 8C 9H 9D'), 'bellman');
-  assert(half('squid', '8S 8C 8H') && !half('squid', '8S 8C 9S 9C'), 'squid');
+  G = fight('squid'); assert(!E.forecast(G, read(G, '8S 8C')).hits[0]?.half, 'no ink yet'); E.play(G, give(G, '8S 8C')); const inked = str => E.forecast(G, read(G, str)).hits[0].half;
+  assert(inked('9S 9H 9D') && !inked('9C 9H 9D'), 'only the first suit is inked'); G.hp = 75; G.fight.enemies[0].broken = true; E.endTurn(G); assert(inked('9S 9H 9D'), 'ink lasts into the next turn');
   assert(half('hand', '10S 10C 10H') && !half('hand', '9S 9C 9H'), 'deckhand'); assert(half('eel', 'JS JC JH') && !half('eel', 'AS AC AH') && !half('eel', '10S 10C 10H'), 'eel');
   const bait = str => E.forecast(G, E.score(G, C(str).map(k => G.deck.find(c => c.r === k.r && c.s === k.s)))).hits[0].half;
   G = fight('angler'); give(G, '8S 8C 8H AS AD AC'); assert(bait('8S 8C 8H') && !bait('AS AD AC'), 'angler');

@@ -122,7 +122,7 @@ const Engine = (() => {
     service: 'Takes a quarter damage from an odd number of scored cards. Heals other foes by 12% each turn.',
     rake: 'Takes a cut: your chain pays one step less.',
     suit: 'Takes a quarter damage unless you score the lowest card in your hand. Keeps its Ward until broken.',
-    ink: 'Takes a quarter damage from hands of 3 or more suits. Mutes the suit you scored last.',
+    ink: 'Inks the suit of the first card you score. Takes a quarter damage from hands that score the inked suit.',
     stakes: 'Takes a quarter damage until you make a chain you called this turn.',
   };
   const WARY = ['two', 'trips', 'straight', 'flush', 'full'];
@@ -143,7 +143,7 @@ const Engine = (() => {
   const RUNNERS = {
     gambler: { n: 'Jack Vane, the Gambler', d: 'He would not leave the table. A clean 32-card deck, sevens to aces.', hp: 75, charms: [], suits: 'SCHD', unlock: '' },
     stoker:  { n: 'Nell Pike, the Stoker', d: 'She heard the hull go and said nothing. Double clubs, no spades. Starts with Tar Lamp.', hp: 42, charms: ['tar'], suits: 'CCHD', unlock: 'Beat the Harbourmaster' },
-    warden:  { n: 'Orrin Cade, the Warden', d: 'He locked the lower gates. Double diamonds, no clubs. Starts with Spiked Keel.', hp: 50, charms: ['keel'], suits: 'SHDD', unlock: 'Beat the Lantern Widow' },
+    warden:  { n: 'Orrin Cade, the Warden', d: 'He locked the lower gates. Extra 7 and 8 of diamonds in place of clubs. Starts with Spiked Keel.', hp: 60, charms: ['keel'], suits: 'SHDD', high: 'C', unlock: 'Beat the Lantern Widow' },
   };
 
   const EVENTS = [
@@ -231,7 +231,7 @@ const Engine = (() => {
     const R = RUNNERS[runner];
     const G = { v: 3, past, truths: [], flags: {}, rng: seed, runner, depth, act: 0, hp: R.hp, maxHp: R.hp, gold: 40, deck: [], charms: [], nextId: 1, removals: 0,
       levels: Object.fromEntries(Object.keys(HANDS).map(k => [k, 1])), counts: {}, stats: { best: 0, bestHand: '', kills: 0, floors: 0 }, screen: 'scene', scene: { id: 'wake', said: false } };
-    for (const s of R.suits) for (const r of RANKS) addCard(G, { r, s, e: null });
+    [...R.suits].forEach((s, i) => RANKS.forEach(r => addCard(G, { r, s: i === 3 && r > 8 && R.high || s, e: null }))); // high: the last suit from 9 up, because a deck of only three suits breaks foes too easily
     R.charms.forEach(k => gainCharm(G, k));
     G.boons = rollCharms(G, 3);
     makeMap(G);
@@ -450,7 +450,7 @@ const Engine = (() => {
     charge: (G, c) => c.scoring.some(k => k.r > 10 && k.r < 14),
     swallow: (G, c) => c.scoring.length > 3,
     service: (G, c) => c.scoring.length % 2 === 1,
-    ink: (G, c) => new Set(c.scoring.map(k => k.s)).size > 2,
+    ink: (G, c) => c.scoring.some(k => k.s === G.fight.lastSuit),
   };
   // Everything a scored hand will do to the foes. The preview and the real hand both use this. Overkill spills onto the next foe.
   function forecast(G, c) {
@@ -543,7 +543,6 @@ const Engine = (() => {
       }
       if (trait === 'service') for (const o of B.enemies) if (o !== e && o.hp > 0) { const back = Math.min(o.maxHp - o.hp, Math.round(o.maxHp * .12)); o.hp += back; (act.served ??= []).push({ i: B.enemies.indexOf(o), back }); }
       if (trait === 'swallow' && e.ate.length < 3 && B.hand.length) { const id = [...B.hand].sort((a, b) => cardOf(G, b).r - cardOf(G, a).r)[0]; B.hand = B.hand.filter(h => h !== id); e.ate.push(id); act.ate = id; }
-      if (trait === 'ink' && B.lastSuit) B.mute = B.lastSuit;
       if (m.rage) e.rage += m.rage;
       if (m.mute) B.mute = any(G, [...new Set(G.deck.map(c => c.s))]);
       if (m.chill) lock += m.chill;
